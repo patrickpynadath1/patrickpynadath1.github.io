@@ -13,6 +13,7 @@ sparknotes: true
 import DesignMap from "../../components/DesignMap.astro"
 import MapText from "../../components/MapText.astro"
 import HackableComparison from "../../components/HackableComparison.astro"
+import RecipeSlotMachine from "../../components/RecipeSlotMachine.jsx"
 
 {/* The figure lives in public/figures/design-map/index.html (built from the artifact by build_embed.py). */}
 
@@ -56,6 +57,8 @@ To answer questions like this, we introduce **SDDC**: **S**ome **D**LM **D**esig
 3. ***Inference Settings***: How do we actually use both the learned model and information path to generate samples? 
 
 Outside of these questions, we define recipe modifiers as components that require changes across all three facets. In this blog, we briefly describe the core design philosophy of SDDC, and why we believe this is a useful approach for studying DLMs.
+
+<RecipeSlotMachine client:load />
 
 ## Scope: What Is This Codebase?
 
@@ -160,15 +163,12 @@ Within our framework, representation means the space the noise lives in. In the 
 - SDDC implements factorized representations under `core/representations/`: `tokens`, `one_hot` (vectors of length $V$), `embedding` (a lookup into a table $E$, plus a `centered_embedding` variant), and `simplex_state`.
 - Both expose the same three operations: `encode` turns tokens into states, `posterior_mean` turns predicted token probabilities into an expected clean state ($pE$), and `decode` turns a state back into tokens. Because of this shared interface, one-hot and embedding Gaussian diffusion run through the same training code and the same samplers.
 - Some noise schedules only make sense for one geometry: the rank-calibrated schedules need one-hot vectors, and the sphere-rank schedule needs unit-norm embeddings. These requirements are checked when a recipe is built.
-- Contextual or compressed encoders would need more than a new `encode` and `decode`: prompts and the posterior mean would have to be redefined, which is why they sit outside the current scope.
-- Reconstructing text well and being easy to generate are different properties of a representation [@zhang2026diffusibility; @du2026decoder].
 
 </MapText>
 
 <MapText name="rep.tokens">
 
 Here, the corruption is defined to occur on tokens directly, rather than some continuous vector. This does not mean that the process is free of continuous vectors: every token is eventually mapped to a continuous vector in the embedding table. Does working with tokens allow for a more "native" corruption process for text? Or is it just disguising the fact that the network must operate on continuous vectors? This is still an open debate. 
-
 
 
 - Used by every discrete process in the codebase: masking and both forms of uniform noise. The network still looks each token up in its own embedding table.
@@ -749,7 +749,7 @@ Each one changes several parts at once. Block diffusion changes the input layout
 **How each view's time is managed**
 
 - There is one global time $t \in [0, 1]$. The training time sampler draws it, and the sampler steps it on one grid.
-- CADD and CCDD also run both parts on one shared time, each part with its own schedule. We keep that, and add a time map per view.
+- CADD and CCDD also run both parts on one shared time, each part with its own schedule.
 - Each view has its own time map, which turns global time into that view's local time. Each view also has its own schedule, which turns local time into a noise level.
 - So at the same global time, two views can sit at different noise levels. One view can be nearly clean while the other is still mostly noise.
 - A time map can be the identity (the default), a fixed power or linear map, or a learned clock fit to the training loss. A learned clock can be applied to some views and not others.
@@ -1223,9 +1223,8 @@ SDDC applies the same split to diffusion language models. Most of its components
 SDDC departs from Hackable Diffusion in three places, each driven by its focus on language:
 
 - **Same data, several views.** Hackable Diffusion's `Nested` pattern applies different processes to different parts of the data, such as an image and its label. A hybrid view in SDDC applies several processes to the *same* tokens. The views share one clean sequence and one clean-token prediction, and their noisy states never need to map into each other.
-- **Representation as its own part.** In Hackable Diffusion, mapping tokens into vectors happens inside the network. SDDC pulls it out into a representation with three operations (`encode`, `posterior_mean`, `decode`). That boundary is what lets one-hot and embedding Gaussian diffusion share one algorithm and one set of samplers, and it is where most continuous language-model recipes actually differ.
-- **Recipes as configurations.** Hackable Diffusion composes Python objects directly. SDDC assembles the same kind of pieces from Hydra configs, ships published methods as named recipes, and checks at build time that the chosen parts fit together. The goal is to run many controlled comparisons, where changing one part should be a one-line override.
-
+- **Representation as its own part.** In Hackable Diffusion, mapping tokens into vectors happens inside the network. SDDC pulls it out into a representation with three operations (`encode`, `posterior_mean`, `decode`). That boundary is what lets one-hot and embedding Gaussian diffusion share one algorithm and one set of samplers.
+- **Recipes as configurations.** Hackable Diffusion composes Python objects directly. SDDC assembles the same kind of pieces from Hydra configs, ships published methods as named recipes, and checks at build time that the chosen parts fit together.
 ## Future Directions
 
 <div className="spark">
@@ -1274,6 +1273,6 @@ Latent diffusion for language has made real progress [@lovelace2023latent; @mesh
 
 </div>
 
-We thank Yazid Janati, Justin Deschenaux, Valentin De Bortoli, and Alex Galashov for all-hands support during the writing of this blog.
+We thank Yazid Janati, Justin Deschenaux, Valentin De Bortoli, and Alex Galashov for all-hands support during the writing of this blog. We also thank Abel Gurung for thoughtful feedback and suggestions throughout the various drafts of this blog and codebase. 
 
 ## References

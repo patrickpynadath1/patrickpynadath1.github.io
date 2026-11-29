@@ -1,0 +1,52 @@
+---
+// Standalone page for the SDDC Modular Recipe Machine widget.
+// Also supports ?capture=1 (clean centered framing for crisp MP4/GIF capture)
+// and ?theme=light|dark.
+import '../../styles/post.css';
+import { RecipeSlotMachine } from '../../components/RecipeSlotMachine.jsx';
+---
+<html lang="en" data-theme="dark" data-hue="266">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>SDDC — Modular Recipe Machine</title>
+    <style is:global>
+      html, body {
+        margin: 0;
+        padding: 0;
+        background: var(--bg);
+        color: var(--fg);
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+      }
+      #stage {
+        width: min(860px, calc(100vw - 32px));
+        padding: 20px 0;
+      }
+      html[data-capture="1"] #stage {
+        width: 860px;
+        padding: 24px;
+      }
+      astro-dev-toolbar { display: none !important; }
+    </style>
+    <script is:inline>
+      (function () {
+        var qs = new URLSearchParams(window.location.search);
+        var th = qs.get('theme');
+        if (th === 'light' || th === 'dark') {
+          document.documentElement.dataset.theme = th;
+        }
+        if (qs.get('capture') === '1') {
+          document.documentElement.dataset.capture = '1';
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <main id="stage">
+      <RecipeSlotMachine client:load exposeApi={true} autoPlayInitial={true} />
+    </main>
+  </body>
+</html>
