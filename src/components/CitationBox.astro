@@ -1,0 +1,121 @@
+---
+interface Props {
+  citeKey: string;
+  title: string;
+  author?: string;
+  url: string;
+  year?: number | string;
+}
+
+const {
+  citeKey,
+  title,
+  author = 'Pynadath, Patrick and Zhang, Ruqi',
+  url,
+  year = 2026,
+} = Astro.props;
+
+const bibtex = `@misc{${citeKey},
+  title = {${title}},
+  author = {${author}},
+  howpublished = {\\url{${url}}},
+  year = {${year}}
+}`;
+---
+
+<div class="citation-box" data-citation-box>
+  <button type="button" class="citation-copy" data-copy-btn aria-label="Copy BibTeX citation">
+    Copy
+  </button>
+  <pre class="citation-pre"><code class="citation-code" data-bibtex>{bibtex}</code></pre>
+</div>
+
+<script>
+  document.querySelectorAll('[data-citation-box]').forEach((box) => {
+    const btn = box.querySelector('[data-copy-btn]');
+    const code = box.querySelector('[data-bibtex]');
+    if (!btn || !code) return;
+    let timer;
+    btn.addEventListener('click', async () => {
+      const text = code.textContent || '';
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      }
+      btn.textContent = 'Copied';
+      btn.classList.add('copied');
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        btn.textContent = 'Copy';
+        btn.classList.remove('copied');
+      }, 1600);
+    });
+  });
+</script>
+
+<style>
+  .citation-box {
+    position: relative;
+    margin: 14px 0 32px;
+    padding: 20px 22px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .citation-pre {
+    margin: 0 !important;
+    padding: 0 76px 0 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    overflow-x: auto;
+  }
+  .citation-code {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 13.5px;
+    line-height: 1.65;
+    color: var(--fg);
+    background: transparent !important;
+    padding: 0 !important;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .citation-copy {
+    position: absolute;
+    top: 14px;
+    right: 16px;
+    padding: 5px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--muted);
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.25;
+    cursor: pointer;
+    transition: border-color 180ms ease, color 180ms ease, background-color 180ms ease;
+  }
+  .citation-copy:hover {
+    border-color: var(--accent);
+    color: var(--fg);
+  }
+  .citation-copy.copied {
+    border-color: var(--viz-good, var(--accent));
+    color: var(--viz-good, var(--accent));
+  }
+  @media (max-width: 600px) {
+    .citation-box { padding: 16px; }
+    .citation-pre { padding-right: 0 !important; padding-top: 34px !important; }
+    .citation-code { font-size: 12.5px; }
+  }
+</style>
