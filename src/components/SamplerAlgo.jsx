@@ -474,7 +474,7 @@ function SamplerAlgoInner({ general = false }) {
         <Chips label="SC" value={sc} onChange={setSc} options={[{ id: "off", label: "off" }, { id: "on", label: "on" }]} />
         {sampler === "psi" && <Chips label="Ψ clock" value={clock} onChange={setClock} options={[{ id: "controller", label: "controller time (Ψ·t)" }, { id: "corruption", label: "corruption level (Ψ·c)" }]} />}
       </div>}
-      note={`Read from candi core/samplers (composed.py, policies.py, psi.py, churn.py, hybrid_updates.py) and each process's reverse and corrupt_state${general ? "" : ", with the settings of the runs in this post"}.`}
+      note={`Read from sddc core/samplers (composed.py, policies.py, churn.py, hybrid_updates.py) and each process's reverse and corrupt_state${general ? "" : ", with the settings of the runs in this post"}.`}
     >
       <Box title={`About ${SAMPLERS.find((x) => x.id === sampler).label === "Template" ? "the template" : SAMPLERS.find((x) => x.id === sampler).label}`} hint={corr === "hybrid" ? "what this sampler does" : `what this sampler does, and what changes on ${VIEW[corr].label.toLowerCase()}`}>
         <div style={{ display: "grid", gap: 8, fontSize: 14, color: P.text, lineHeight: 1.65, maxWidth: "78ch" }}>

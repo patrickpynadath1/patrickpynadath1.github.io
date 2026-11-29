@@ -58,15 +58,23 @@ function viewH() { try { return window.frameElement ? parent.innerHeight : windo
   }
   new MutationObserver(place).observe(dlg, { attributes: true, attributeFilter: ['open'] });
   // Citation and footnote links point at the post, not this frame: jump the post instead.
+  // Same-site links (e.g. /blog/...) should navigate the top window, not load inside the iframe.
   document.addEventListener('click', function (e) {
-    var a = e.target.closest && e.target.closest('a[href^="#"]');
-    if (!a || !window.frameElement) return;
-    var id = decodeURIComponent(a.getAttribute('href').slice(1)), el = null;
-    try { el = parent.document.getElementById(id); } catch (err) {}
-    if (!el) return;
-    e.preventDefault();
-    try { parent.history.pushState(null, '', '#' + id); } catch (err) {}
-    el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+    if (!window.frameElement) return;
+    var a = e.target.closest && e.target.closest('a[href]');
+    if (!a) return;
+    var href = a.getAttribute('href') || '';
+    if (href.startsWith('#')) {
+      var id = decodeURIComponent(href.slice(1)), el = null;
+      try { el = parent.document.getElementById(id); } catch (err) {}
+      if (!el) return;
+      e.preventDefault();
+      try { parent.history.pushState(null, '', '#' + id); } catch (err) {}
+      el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+    } else if (href.startsWith('/') && !a.target) {
+      e.preventDefault();
+      try { parent.location.href = a.href; } catch (err) { window.open(a.href, '_top'); }
+    }
   });
 })();
 </script>

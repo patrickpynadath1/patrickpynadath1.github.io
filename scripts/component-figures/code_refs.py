@@ -44,8 +44,8 @@ SPEC = {
     'corr:blurring': dict(cfg=['configs/information_path/process/blurring.yaml'], ov='information_path/process=blurring',
                           code=[('core/processes/blurring.py', 'BlurringProcess.corrupt')]),
     'combine:*': dict(cfg=['configs/experiment/hybrid.yaml'], ov='+experiment=hybrid',
-                      code=[('core/algorithms/views.py', 'point'), ('core/modifiers/hybrid/fusion.py', 'GatedFusion.forward')],
-                      note='Each view is its own process and schedule; a gated fusion merges what the network sees from both.'),
+                      code=[('core/algorithms/views.py', 'DiffusionView'), ('core/algorithms/views.py', 'point'), ('core/modifiers/hybrid/fusion.py', 'GatedFusion.forward')],
+                      note='Each view is its own process, schedule and representation; a gated fusion merges what the network sees from both.'),
     # Noise schedule
     'sched:fixed': dict(cfg=['configs/information_path/noise_schedule/log_linear.yaml'], ov='information_path/noise_schedule=log_linear',
                         code=[('core/noise_schedules/log_linear.py', 'LogLinear')]),
