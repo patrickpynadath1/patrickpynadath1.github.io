@@ -328,9 +328,10 @@ function HintLadderInner({ kicker = "Figure · Sudoku hint ladder" }) {
   const rows = LADDER_GROUPS[group];
   const picked = LADDER_RECIPES[recipe];
   const pickedCase = LADDER.cases.find((x) => x.disc === picked.d && x.cont === picked.c && x.arm === arm);
-  const W = 600, x0 = 44, x1 = W - (view === "samplers" ? 132 : 118), yTop = 14, yBot = 214, stripY = 280, H = 314;
+  const W = 600, x0 = 44, x1 = W - (view === "samplers" ? 132 : 118), yTop = 26, yBot = 226, stripY = 292, H = 326;
   const X = (i) => x0 + (i / (hints.length - 1)) * (x1 - x0);
   const Y = (v) => yBot - v * (yBot - yTop);
+  const maxDv = hints.map((_, i) => (LADDER.meta.sols_ge_16?.[i] ? 1 : 1 / (LADDER.meta.samples_per_puzzle || 16)));
   const series = view === "recipes"
     ? rows.map((r) => ({ ...r, pts: hints.map((_, i) => ladderPoint(r, arm, metric, kind, i)) }))
     : pickedCase.samplers.map((sm) => ({
@@ -380,6 +381,27 @@ function HintLadderInner({ kicker = "Figure · Sudoku hint ladder" }) {
           <text key={i} x={X(i)} y={yBot + 20} fontSize={11.5} fill={P.muted} fontFamily={FONT} textAnchor="middle">{h}</text>
         ))}
         <text x={(x0 + x1) / 2} y={yBot + 36} fontSize={11.5} fill={P.dim2} textAnchor="middle">hints kept (of 30)</text>
+        {metric === "dv" && (
+          <g>
+            <polygon
+              points={`${X(0)},${yTop} ${X(1)},${yTop} ${X(0)},${Y(maxDv[0])}`}
+              fill={rgba(P.muted, 0.06)}
+            />
+            <polyline
+              points={maxDv.map((v, i) => `${X(i)},${Y(v)}`).join(" ")}
+              fill="none"
+              stroke={P.muted}
+              strokeWidth={1.6}
+              strokeDasharray="5 4"
+              opacity={0.85}
+            />
+            <circle cx={X(0)} cy={Y(maxDv[0])} r={3} fill={P.inset} stroke={P.muted} strokeWidth={1.5} />
+            <line x1={x0} x2={x0 + 18} y1={yTop - 13} y2={yTop - 13} stroke={P.muted} strokeWidth={1.6} strokeDasharray="5 4" />
+            <text x={x0 + 24} y={yTop - 9.5} fontSize={10.5} fill={P.muted} fontFamily={FONT}>
+              max unique + valid (1/16 at 30 hints → 1.00)
+            </text>
+          </g>
+        )}
         {series.map((s) => {
           const c = s.color(), dim = hover && hover !== s.label;
           return (

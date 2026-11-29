@@ -654,7 +654,7 @@
   var SPLIT = { shared: 'Shared weights', e2d2: 'Encoder + decoder (E2D2)' };
 
   var S = { rep: 'tokens', corr: 'masked', combine: 'none', sched: 'fixed', attn: 'bi', tcond: 'none', self: 'off', param: 'posterior', loss: 'elbo', tsamp: 'uniform', samp: 'eb', block: 'off', split: 'shared', varlen: 'off',
-            tCorr: 0.45, tOut: 0.45, train: 1, step: 3, gen: 0.5 };
+            tCorr: 0.45, tOut: 0.45, train: 1, step: 0, gen: 0.5 };
 
   var RECIPES = [
     {"id": "mdlm", "name": "MDLM, MD4, RADD, LLaDA, ARDM", "url": "https://arxiv.org/abs/2406.07524", "set": {"rep": "tokens", "corr": "masked", "sched": "fixed", "tcond": "none", "param": "posterior", "loss": "elbo", "samp": "ancestral"}, "members": [{"id": "mdlm", "name": "MDLM", "url": "https://arxiv.org/abs/2406.07524"}, {"id": "md4", "name": "MD4", "url": "https://arxiv.org/abs/2406.04329"}, {"id": "radd", "name": "RADD", "url": "https://arxiv.org/abs/2406.03736"}, {"id": "llada_style", "name": "LLaDA-style", "url": "https://arxiv.org/abs/2502.09992"}, {"id": "ardm_style", "name": "ARDM-style", "url": "https://arxiv.org/abs/2110.02037"}]},
@@ -824,7 +824,7 @@
           if (timer) { halt(); return; }
           btn.textContent = 'Pause';
           var top = max === 100 ? 1 : max;
-          if (S[c.key] >= top) S[c.key] = 0;
+          if (S[c.key] >= top) { S[c.key] = 0; redrawFor(c.key); }
           if (max === 100) {
             // continuous sliders move every frame; a full run takes c.duration ms
             var last = null, dur = c.duration || 6000;
@@ -1874,15 +1874,113 @@
 
   // ---------- 8 Modifiers ----------
   function drawMods() {
-    var b = '', y = 10, step = Math.round(S.step), cap = [];
-    if (S.block === 'off' && S.varlen === 'off') {
+    var b = '', y = 10, step = Math.max(0, Math.min(5, Math.round(S.step))), cap = [];
+    var hasBlock = S.block !== 'off', hasInsert = S.varlen === 'insert';
+    if (ctrlEls.mods) ctrlEls.mods.el.hidden = !hasBlock && !hasInsert;
+    if (!hasBlock && !hasInsert) {
       SEQ.forEach(function (w, i) { b += tokenBox(colX(i), 30, VOCAB[w]); });
       b += '<text class="lbl" x="380" y="104" text-anchor="middle">No modifier: the whole fixed-length sequence is generated together.</text>';
       setSvg('mods', 120, b, 'No sequence modifiers');
       capEls.mods.innerHTML = T('mods.none');
       return;
     }
-    if (S.block !== 'off') {
+    var noisyToken = function (i, x, ty, fresh) {
+      if (swapsWord(i)) return tokenBox(x, ty, VOCAB[randomWord(i)], { stroke: fresh ? 'var(--accent)' : 'var(--rose)', color: 'var(--rose)', fill: fresh ? 'var(--accent-wash)' : undefined, italic: true });
+      return tokenBox(x, ty, '[M]', { fill: fresh ? 'var(--accent-wash)' : 'transparent', stroke: fresh ? 'var(--accent)' : 'var(--faint)', color: fresh ? 'var(--accent)' : 'var(--muted)', dash: !fresh });
+    };
+
+    // 1. Animated generation strip FIRST (directly below the Generation step slider & Play button).
+    if (hasBlock && hasInsert) {
+      b += '<text class="head" x="16" y="' + (y + 4) + '">generation: insertion inside blocks, left to right</text>';
+      var blocks = [[0, 1], [2, 3], [4]];
+      var doneCount = step === 5 ? 3 : Math.floor(step / 2);
+      var totalShown = 0;
+      blocks.forEach(function (bl, k) {
+        var xs = bl.map(colX), xl = Math.min.apply(null, xs) - 56, xr = Math.max.apply(null, xs) + 56;
+        var state = k < doneCount ? 'done' : k === doneCount ? 'now' : 'later';
+        b += '<rect x="' + xl + '" y="' + (y + 16) + '" width="' + (xr - xl) + '" height="66" rx="12" fill="' + (state === 'now' ? 'var(--accent-wash)' : 'transparent') + '" stroke="' + (state === 'now' ? 'var(--accent)' : 'var(--border)') + '" stroke-dasharray="' + (state === 'later' ? '4 4' : '0') + '"/>';
+        if (state === 'done') {
+          bl.forEach(function (i) { b += tokenBox(colX(i), y + 27, VOCAB[SEQ[i]]); totalShown++; });
+        } else if (state === 'now') {
+          if (bl.length === 2) {
+            if (step % 2 === 0) {
+              // Step even: first token in block exists + an insertion gap '+' to its right
+              b += tokenBox(colX(bl[0]), y + 27, VOCAB[SEQ[bl[0]]]);
+              b += '<rect x="' + (colX(bl[1]) - 36) + '" y="' + (y + 30) + '" width="72" height="38" rx="9" fill="none" stroke="var(--accent)" stroke-dasharray="4 4" opacity=".75"/>';
+              b += '<text class="lbl-acc" x="' + colX(bl[1]) + '" y="' + (y + 53) + '" text-anchor="middle">+ insert</text>';
+              totalShown += 1;
+            } else {
+              // Step odd: new token slot has been inserted as [M]/noisy inside the block
+              b += tokenBox(colX(bl[0]), y + 27, VOCAB[SEQ[bl[0]]]);
+              b += noisyToken(bl[1], colX(bl[1]), y + 27, true);
+              totalShown += 2;
+            }
+          } else {
+            // Final 1-token block (step 4): newly inserted noisy slot waiting to denoise
+            b += noisyToken(bl[0], colX(bl[0]), y + 27, true);
+            totalShown += 1;
+          }
+        } else {
+          // Later block: hasn't started yet
+          b += '<text class="lbl" x="' + ((xl + xr) / 2) + '" y="' + (y + 53) + '" text-anchor="middle">not started</text>';
+        }
+        var sub = state === 'done' ? 'finished, kept fixed' : state === 'now' ? (step % 2 === 0 && bl.length === 2 ? 'predicting gap (+)' : 'inserted, denoising') : 'waits';
+        b += '<text class="lbl" x="' + ((xl + xr) / 2) + '" y="' + (y + 98) + '" text-anchor="middle">block ' + (k + 1) + ' · ' + sub + '</text>';
+      });
+      b += '<text class="lbl" x="380" y="' + (y + 118) + '" text-anchor="middle">' + totalShown + ' of 5 tokens so far · each block grows by inserting &amp; denoising tokens, then freezes</text>';
+      y += 136;
+    } else if (hasBlock) {
+      b += '<text class="head" x="16" y="' + (y + 4) + '">generation: blocks left to right</text>';
+      var blocks = [[0, 1], [2, 3], [4]];
+      var doneCount = step === 5 ? 3 : Math.floor(step / 2);
+      blocks.forEach(function (bl, k) {
+        var xs = bl.map(colX), xl = Math.min.apply(null, xs) - 56, xr = Math.max.apply(null, xs) + 56;
+        var state = k < doneCount ? 'done' : k === doneCount ? 'now' : 'later';
+        b += '<rect x="' + xl + '" y="' + (y + 16) + '" width="' + (xr - xl) + '" height="66" rx="12" fill="' + (state === 'now' ? 'var(--accent-wash)' : 'transparent') + '" stroke="' + (state === 'now' ? 'var(--accent)' : 'var(--border)') + '" stroke-dasharray="' + (state === 'later' ? '4 4' : '0') + '"/>';
+        bl.forEach(function (i, idx) {
+          // Even step: whole active block is noisy; odd step: first token in 2-token block reveals; final step 5: all done.
+          var shown = state === 'done' || (state === 'now' && step % 2 === 1 && idx === 0);
+          b += shown ? tokenBox(colX(i), y + 27, VOCAB[SEQ[i]]) : noisyToken(i, colX(i), y + 27, false);
+        });
+        b += '<text class="lbl" x="' + ((xl + xr) / 2) + '" y="' + (y + 98) + '" text-anchor="middle">block ' + (k + 1) + ' · ' + (state === 'done' ? 'finished, kept fixed' : state === 'now' ? 'being denoised' : 'waits') + '</text>';
+      });
+      y += 120;
+    } else if (hasInsert) {
+      b += '<text class="head" x="16" y="' + (y + 4) + '">generation: insertion &amp; denoising</text>';
+      // 6 distinct states across steps 0..5: each entry is [tokenIdx, 'clean' | 'new_noisy' | 'new_clean']
+      var frames = [
+        [[0, 'clean'], [4, 'clean']],
+        [[0, 'clean'], [1, 'new_noisy'], [4, 'clean']],
+        [[0, 'clean'], [1, 'new_clean'], [2, 'new_noisy'], [4, 'clean']],
+        [[0, 'clean'], [1, 'clean'], [2, 'new_clean'], [3, 'new_noisy'], [4, 'clean']],
+        [[0, 'clean'], [1, 'clean'], [2, 'clean'], [3, 'new_clean'], [4, 'clean']],
+        [[0, 'clean'], [1, 'clean'], [2, 'clean'], [3, 'clean'], [4, 'clean']]
+      ];
+      var fr = frames[step];
+      fr.forEach(function (it, k) {
+        var i = it[0], kind = it[1];
+        var x = 70 + k * 140 + (5 - fr.length) * 70;
+        if (kind === 'new_noisy') {
+          b += noisyToken(i, x, y + 20, true);
+        } else if (kind === 'new_clean') {
+          b += tokenBox(x, y + 20, VOCAB[SEQ[i]], { stroke: 'var(--accent)', fill: 'var(--accent-wash)' });
+        } else {
+          b += tokenBox(x, y + 20, VOCAB[SEQ[i]]);
+        }
+        if (k < fr.length - 1 && step < 4) b += '<text class="lbl-acc" x="' + (x + 70) + '" y="' + (y + 47) + '" text-anchor="middle">+</text>';
+      });
+      var note = step === 0 ? '2 tokens so far: the model predicts where to insert new slots (+)'
+        : step < 4 ? fr.length + ' tokens: new slots are inserted noisy (purple) and denoised alongside existing tokens'
+        : step === 4 ? '5 tokens: the last inserted slot is denoised'
+        : '5 tokens: generation complete';
+      b += '<text class="lbl" x="380" y="' + (y + 88) + '" text-anchor="middle">' + note + '</text>';
+      y += 100;
+    }
+
+    // 2. Static training diagram below (when block diffusion is on).
+    if (hasBlock) {
+      b += '<line x1="16" y1="' + (y - 6) + '" x2="744" y2="' + (y - 6) + '" stroke="var(--border)" stroke-width="1"/>';
+      y += 14;
       var cs2 = 17, gx2 = 60, gy2 = y + 26, e2 = S.split === 'e2d2', half = 6 * (cs2 + 1);
       b += '<text class="head" x="16" y="' + (y + 4) + '">training: the 2L mask, and which layers compute which rows (L = 6, block size 2)</text>';
       b += blockMaskSvg(gx2, gy2, cs2, S.block, true);
@@ -1930,37 +2028,10 @@
         b += '<text class="lbl-acc" x="' + lx + '" y="' + (ny + 38) + '">+ autoregressive loss on the clean stream</text><text class="lbl" x="' + lx + '" y="' + (ny + 56) + '">each clean token also predicts the next one (next-token CE)</text>';
         extra = 52;
       }
-      y = ny + 30 + extra;
-      b += '<text class="head" x="16" y="' + (y + 4) + '">generation: blocks left to right</text>';
-      var blocks = [[0, 1], [2, 3], [4]], active = Math.min(blocks.length - 1, Math.floor(step / 2));
-      blocks.forEach(function (bl, k) {
-        var xs = bl.map(colX), xl = Math.min.apply(null, xs) - 56, xr = Math.max.apply(null, xs) + 56;
-        var state = k < active ? 'done' : k === active ? 'now' : 'later';
-        b += '<rect x="' + xl + '" y="' + (y + 16) + '" width="' + (xr - xl) + '" height="66" rx="12" fill="' + (state === 'now' ? 'var(--accent-wash)' : 'transparent') + '" stroke="' + (state === 'now' ? 'var(--accent)' : 'var(--border)') + '" stroke-dasharray="' + (state === 'later' ? '4 4' : '0') + '"/>';
-        bl.forEach(function (i) {
-          var shown = state === 'done' || (state === 'now' && (step % 2 === 1 || bl.length === 1));
-          b += shown ? tokenBox(colX(i), y + 27, VOCAB[SEQ[i]])
-            : swapsWord(i) ? tokenBox(colX(i), y + 27, VOCAB[randomWord(i)], { stroke: 'var(--rose)', color: 'var(--rose)', italic: true })
-            : tokenBox(colX(i), y + 27, '[M]', { fill: 'transparent', stroke: 'var(--faint)', color: 'var(--muted)', dash: true });
-        });
-        b += '<text class="lbl" x="' + ((xl + xr) / 2) + '" y="' + (y + 98) + '" text-anchor="middle">block ' + (k + 1) + ' · ' + (state === 'done' ? 'finished, kept fixed' : state === 'now' ? 'being denoised' : 'waits') + '</text>';
-      });
-      y += 116;
+      y = ny + 24 + extra;
       cap.push(T('mods.block') + ' ' + T('mods.block-' + S.block) + (S.split === 'e2d2' ? ' ' + T('mods.split-e2d2') + (S.block === 'mix' ? ' E2D2 with a block-size mixture is allowed by the code but untested.' : '') : ''));
     }
-    if (S.varlen === 'insert') {
-      b += '<text class="head" x="16" y="' + (y + 4) + '">insertion</text>';
-      var stages = [[0, 4], [0, 1, 4], [0, 1, 2, 4], [0, 1, 2, 3, 4]], st = stages[Math.min(stages.length - 1, Math.floor(step * 0.75))];
-      var prev = stages[Math.max(0, stages.indexOf(st) - 1)];
-      st.forEach(function (i, k) {
-        var x = 70 + k * 140 + (5 - st.length) * 70, fresh = prev.indexOf(i) === -1 && st !== stages[0];
-        b += tokenBox(x, y + 20, VOCAB[SEQ[i]], fresh ? { stroke: 'var(--accent)', fill: 'var(--accent-wash)' } : {});
-        if (k < st.length - 1) b += '<text class="lbl-acc" x="' + (x + 70) + '" y="' + (y + 47) + '" text-anchor="middle">+</text>';
-      });
-      b += '<text class="lbl" x="380" y="' + (y + 88) + '" text-anchor="middle">' + st.length + ' tokens so far: the model also predicts where new tokens go</text>';
-      y += 100;
-      cap.push(T('mods.insert'));
-    }
+    if (hasInsert) cap.push(T('mods.insert'));
     setSvg('mods', y + 6, b, 'Sequence modifiers');
     capEls.mods.innerHTML = cap.join(' ');
   }
