@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { P, withVizTheme } from "./vizTheme.js";
 import { Frame, Pills, FONT, rgba } from "./SelfCondDepth.jsx";
+import { useTip } from "./ScRerun.jsx";
 import RERUN from "../data/sc_rerun.json";
 import LADDER from "../data/sudoku_hint_ladder.json";
 
@@ -322,6 +323,7 @@ function HintLadderInner({ kicker = "Figure · Sudoku hint ladder" }) {
   const [view, setView] = useState("recipes");
   const [recipe, setRecipe] = useState(0);
   const [hover, setHover] = useState(null);
+  const tip = useTip();
   const { hints, peeled } = LADDER.meta;
   const rows = LADDER_GROUPS[group];
   const picked = LADDER_RECIPES[recipe];
@@ -366,6 +368,7 @@ function HintLadderInner({ kicker = "Figure · Sudoku hint ladder" }) {
       </>}
       note={<>The Sudoku models above, trained only on 30-hint puzzles, evaluated on the first 32 validation puzzles with nested subsets of their hints, 16 samples each, NFE 128; no retraining or retuning. "Best of top 3 tuned" takes, at each point, the best of the model's three best tuned samplers (hover for which). "Compare samplers" shows one model's samplers: #1 to #3 in the order of their 30-hint validation accuracy from the tuning, each at its tuned settings, and the native sampler untuned (dashed). Distinct counts are per puzzle out of 16; at 0 hints all puzzles are the same empty grid, so they are pooled over all 512 samples. At 30 hints each puzzle has one solution, so the distinct-and-valid ceiling is 1/16; from 23 hints down every puzzle has at least 16 solutions. One training seed per model; rates move by about ±0.05.</>}
     >
+      <div ref={tip.box} style={{ position: "relative" }}>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display: "block", fontFamily: SANS, maxWidth: 680 }}>
         {[0, 0.25, 0.5, 0.75, 1].map((t) => (
           <g key={t}>
@@ -380,18 +383,19 @@ function HintLadderInner({ kicker = "Figure · Sudoku hint ladder" }) {
         {series.map((s) => {
           const c = s.color(), dim = hover && hover !== s.label;
           return (
-            <g key={s.label} opacity={dim ? 0.18 : 1} onMouseEnter={() => setHover(s.label)} onMouseLeave={() => setHover(null)}>
+            <g key={s.label} opacity={dim ? 0.18 : 1} onMouseEnter={() => setHover(s.label)} onMouseLeave={() => { setHover(null); tip.hide(); }}>
               <polyline points={s.pts.map((p, i) => `${X(i)},${Y(p.v)}`).join(" ")} fill="none" stroke={c} strokeWidth={2} strokeLinejoin="round" strokeDasharray={s.dashed ? "5 4" : undefined} />
-              {s.pts.map((p, i) => (
-                <g key={i}>
-                  <circle cx={X(i)} cy={Y(p.v)} r={4.5} fill={c} stroke={P.inset} strokeWidth={2} />
-                  <circle cx={X(i)} cy={Y(p.v)} r={11} fill="transparent" style={{ cursor: "help" }}>
-                    <title>{view === "recipes"
-                      ? `${s.label}, ${arm === "sc" ? "with" : "without"} SC, ${hints[i]} hints: ${p.v.toFixed(2)} ${mlabel} (${SAMPLER_LABEL[p.sampler]})`
-                      : `${picked.label}, ${arm === "sc" ? "with" : "without"} SC, ${SAMPLER_LABEL[p.sampler]}${s.val != null ? ` (30-hint validation accuracy ${s.val.toFixed(2)})` : ""}, ${hints[i]} hints: ${p.v.toFixed(2)} ${mlabel}`}</title>
-                  </circle>
-                </g>
-              ))}
+              {s.pts.map((p, i) => {
+                const lines = view === "recipes"
+                  ? [`${s.label} (${arm === "sc" ? "with" : "without"} SC)`, `${hints[i]} hints: ${p.v.toFixed(2)} ${mlabel}`, `sampler: ${SAMPLER_LABEL[p.sampler]}`]
+                  : [`${picked.label} · ${SAMPLER_LABEL[p.sampler]}`, `${hints[i]} hints: ${p.v.toFixed(2)} ${mlabel}`, ...(s.val != null ? [`30-hint val accuracy: ${s.val.toFixed(2)}`] : [])];
+                return (
+                  <g key={i} {...tip.hit(lines)}>
+                    <circle cx={X(i)} cy={Y(p.v)} r={4.5} fill={c} stroke={P.inset} strokeWidth={2} />
+                    <circle cx={X(i)} cy={Y(p.v)} r={11} fill="transparent" />
+                  </g>
+                );
+              })}
             </g>
           );
         })}
@@ -412,6 +416,8 @@ function HintLadderInner({ kicker = "Figure · Sudoku hint ladder" }) {
           );
         })}
       </svg>
+      {tip.el}
+      </div>
     </Frame>
   );
 }
