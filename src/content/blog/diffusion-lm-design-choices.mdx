@@ -1213,7 +1213,7 @@ Being able to swap one part and hold the rest fixed is what makes controlled com
 
 </div>
 
-The structure of SDDC borrows heavily from [Hackable Diffusion](https://github.com/google/hackable_diffusion) [@hackablediffusion2026], a JAX toolbox for experimenting with and teaching diffusion models. Hackable Diffusion is built on two principles: assemble models from small objects with well-defined contracts, and give each part of the pipeline (architecture, corruption, inference, loss and sampling) its own sub-library. Its core file, `hd_api.py`, defines nothing but the interfaces between these parts, so a training or sampling loop never needs to know which schedule, network or data type sits behind them.
+The structure of SDDC borrows heavily from [Hackable Diffusion](https://github.com/google/hackable_diffusion) [@hackablediffusion2026], a JAX toolbox for experimenting with and teaching diffusion models. Hackable Diffusion is built on two principles: assemble models from small objects with well-defined contracts, and give each part of the pipeline (architecture, corruption, inference, training and sampling) its own sub-library. Its core file, `hd_api.py`, defines the interfaces and step data structures between these parts, so a training or sampling loop never needs to know which schedule, network or data type sits behind them.
 
 SDDC applies the same split to diffusion language models. Most of its components have a direct counterpart in Hackable Diffusion:
 
@@ -1224,7 +1224,8 @@ SDDC departs from Hackable Diffusion in three places, each driven by its focus o
 
 - **Same data, several views.** Hackable Diffusion's `Nested` pattern applies different processes to different parts of the data, such as an image and its label. A hybrid view in SDDC applies several processes to the *same* tokens. The views share one clean sequence and one clean-token prediction, and their noisy states never need to map into each other.
 - **Representation as its own part.** In Hackable Diffusion, mapping tokens into vectors happens inside the network. SDDC pulls it out into a representation with three operations (`encode`, `posterior_mean`, `decode`). That boundary is what lets one-hot and embedding Gaussian diffusion share one algorithm and one set of samplers.
-- **Recipes as configurations.** Hackable Diffusion composes Python objects directly. SDDC assembles the same kind of pieces from Hydra configs, ships published methods as named recipes, and checks at build time that the chosen parts fit together.
+- **Recipes as configurations.** Hackable Diffusion composes Python objects directly (in code or Kauldron configs). SDDC assembles the same kind of pieces from Hydra configs, ships published methods as named recipes, and checks at build time that the chosen parts fit together.
+
 ## Future Directions
 
 <div className="spark">
