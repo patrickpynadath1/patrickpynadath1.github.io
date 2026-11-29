@@ -647,18 +647,13 @@ These are stage-2 validation scores (256 prompts).
 
 - Different tasks need different corruptions: masking suits redundant structure, uniform noise suits synergistic structure, and Gaussian noise sits between them.
 - Self conditioning helps each recipe according to what its corruption was missing, and moves every recipe toward the middle: a channel with graded reliability.
-- To pick a recipe, ask: does the task have one answer or many, does the state say which positions to trust, and does the sampler commit before the model is sure?
 
 </div>
+We argue that discrete vs. continuous is no longer sufficient for differentiating DLM recipes, as both camps have converged on techniques originally introduced in the other. Instead, we look to coding theory and use input reliability—how much the noisy state tells the model about which positions to trust—to classify different forms of corruption. By ablating self conditioning and hybrids across 14 recipes with tuned samplers, we arrive at two primary conclusions.
 
-We ablated self conditioning across masked, uniform, continuous and hybrid recipes, tuned the sampler for every model, and read the results through coding theory. The split between discrete and continuous diffusion hides a second property, input reliability, and two conclusions follow from it.
+First, coding theory offers an interpretable explanation for why different corruption forms excel at different tasks. On prompted Sudoku, which resembles redundant structure because multiple clues pin each position, masked diffusion (an erasure channel) performs best while uniform diffusion (a symmetric channel) underperforms. On text8, where valid words depend on combinations of characters rather than isolated clues, this flips: uniform diffusion excels and masked diffusion underperforms. Weakening Sudoku's hints shifts the task along this same axis and removes masked diffusion's lead.
 
-First, different tasks need different corruptions. Coding theory predicts which corruption suits which task. Erasure, which is masking, suits redundant structure, where several clues pin each answer. The symmetric channel, which is uniform noise, suits synergistic structure, where the answer lies in combinations. Gaussian noise sits between them. Our results follow this: masked diffusion wins on prompted Sudoku, and uniform diffusion wins on text8.
-
-Second, self conditioning does not help every recipe equally. It helps according to what the corruption was missing. It adds graded reliability, so it helps uniform diffusion most on Sudoku, where the symmetric channel is the bad match, helps masked diffusion on text8, where erasure is, and helps the continuous methods everywhere. In effect it moves every recipe toward the middle: a channel with graded reliability. Along the other axis, between hard tokens and soft values, the same fed-back belief lets continuous models commit tokens, while hybrids carry graded evidence whose amount the schedule fixes.
-
-In practice, three questions help pick a recipe. Does the task have one answer or many? Does the noisy state tell the model which positions to trust? And does the sampler commit tokens before the model is sure?
-
+Second, self conditioning pulls each corruption toward the middle of the reliability spectrum. By feeding back the model's graded belief between steps, it supplies the reliability signal a recipe's state was missing—lifting uniform diffusion on Sudoku, masked diffusion on text8, and continuous methods across tasks—while slightly hurting masked diffusion on Sudoku when paired with peeling samplers that depend on exact reliability. Along the commitment axis, the same fed-back belief lets continuous models commit tokens with far less damage, whereas hybrids provide graded evidence whose strength stays fixed by the noise schedule.
 ## Related Work
 
 <div className="spark">
