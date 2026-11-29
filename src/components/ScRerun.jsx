@@ -1128,7 +1128,7 @@ function AnchorCurve() {
 function AnchorScheduleInner() {
   return (
     <Frame
-      kicker="Figure E′ · random anchoring's schedule"
+      kicker="Figure · random anchoring's schedule"
       title="When random anchoring commits"
       subtitle="After step k of S, a share (k/S)^p of positions is committed. Drag p to see the schedule: p = 1 commits at a constant rate; p = 3 has committed only 1/8 of positions at the halfway point and 42% at three quarters, so most commits happen in the last quarter."
     >
@@ -1141,9 +1141,9 @@ function AnchorPowerInner() {
   const tip = useTip();
   return (
     <Frame
-      kicker="Figure E″ · tuned anchoring power"
+      kicker="Figure · tuned anchoring power"
       title="How late should random anchoring commit?"
-      subtitle="The p tuning chose for each continuous model (Figure E′ shows what p does to the schedule)."
+      subtitle="The p tuning chose for each continuous model (see the schedule diagram in the Sampler Pipeline section for what p does)."
       note="Each bar: the stage-2 winner's p for that sampler (validation, 256 prompts, NFE 128; search range 0.33 to 3; TinyStories tuned on MAUVE). Outlined: no SC; filled: SC. Hover a bar for the temperature and token rule it was paired with. Only 13 distinct p values occur across the 48 bars, because the search proposes many of the same points across models; read p as coarse."
     >
       <div ref={tip.box} style={{ position: "relative" }}>

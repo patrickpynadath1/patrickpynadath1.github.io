@@ -45,6 +45,14 @@ const formattedDate = publishDate
     <meta name="theme-color" content="#121321" />
     <title>{`${title} | Patrick Pynadath`}</title>
     <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Patrick Pynadath" />
+    <meta property="og:title" content={title} />
+    {description && <meta property="og:description" content={description} />}
+    <meta property="og:url" content={new URL(Astro.url.pathname, Astro.site)} />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content={title} />
+    {description && <meta name="twitter:description" content={description} />}
     <link rel="icon" href="/favicon.svg" />
     <script is:inline>
       try { var s = localStorage.getItem('wave-study-theme'); if (s === 'light' || s === 'dark') document.documentElement.dataset.theme = s; } catch (e) {}

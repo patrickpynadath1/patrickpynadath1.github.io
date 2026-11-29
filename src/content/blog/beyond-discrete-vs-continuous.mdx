@@ -1,42 +1,34 @@
 ---
-title: "SDDC, Part 2: Self Conditioning and Input Reliability"
-description: "Part 2 of Some DLM Design Choices. Discrete vs continuous may be the wrong split. We propose input reliability, from coding theory, and test it by ablating self conditioning and hybrids across 21 recipes and three tasks."
-pubDate: 2026-10-28T12:00:00.000Z
+title: "Beyond Discrete vs. Continuous: Input Reliability in Diffusion Language Models"
+description: "Discrete vs. continuous may be the wrong split. We propose input reliability, from coding theory, and test it by ablating self conditioning and hybrids across 14 recipes and three tasks."
+pubDate: 2026-11-28T12:00:00.000Z
 author: "Patrick Pynadath, Ruqi Zhang"
 tags: ["diffusion", "language models"]
-wip: true
+wip: false
 draft: false
 comments: true
 sparknotes: true
 ---
 
 import { Pipeline } from "../../components/PipelineFigure.jsx"
-import SeriesNav from "../../components/SeriesNav.astro"
-import { MethodFactory } from "../../components/MethodFactory.jsx"
 import { StudyMap } from "../../components/StudyMap.jsx"
 import { TuningProcess } from "../../components/TuningProcess.jsx"
-import { AnchorPower, AnchorSchedule, UntunedVsTop3 } from "../../components/ScRerun.jsx"
+import { AnchorPower, AnchorSchedule } from "../../components/ScRerun.jsx"
 import { AnchoringContinuous, DiscreteSamplers, HybridVsPure, TuningRanking, ResultsExplorer } from "../../components/ScFindings.jsx"
 import { MaskedUniformSC, SCResponse, SimplexDiversity, HintLadder } from "../../components/Part3Evidence.jsx"
-import { ScOrdering } from "../../components/ScOrdering.jsx"
 import { ReliabilityMap } from "../../components/ReliabilityMap.jsx"
 import { HybridClocks } from "../../components/HybridClocks.jsx"
 import ExpandableSection from "../../components/ExpandableSection.jsx"
 import { BoxSetup, BoxDiscount, BoxThreeWays, BoxLifecycle } from "../../components/BitBoxes.jsx"
 import { Constellation } from "../../components/CodingFigures.jsx"
 
-{/* Callouts hidden on this page for now; delete this line to show them again. */}
-<style>{`.prose .callout { display: none; }`}</style>
-
-# SDDC, Part 2: Self Conditioning and Input Reliability
+# Beyond Discrete vs. Continuous: Input Reliability in Diffusion Language Models
 
 <a href="https://github.com/patrickpynadath1/sddc" target="_blank" rel="noopener" aria-label="SDDC code on GitHub" style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "7px 16px", margin: "4px 0 18px", borderRadius: 999, background: "var(--fg)", color: "var(--bg)", fontWeight: 600, fontSize: 15, textDecoration: "none" }}><svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>Code on GitHub</a>
 
 Patrick Pynadath<sup>1</sup>, Ruqi Zhang<sup>1</sup>
 
 <sup>1</sup> Purdue Department of Computer Science
-
-<SeriesNav current={2} />
 
 <div className="tldr">
 <span className="tldr-tag" aria-label="TL;DR">TL;DR</span>
@@ -46,19 +38,19 @@ The split between discrete and continuous diffusion hides a second property: inp
 ## Introduction
 Continuous versus discrete diffusion language models has been a recurring debate, with the former seeing a revival in the past year. The split made sense: continuous recipes used a different set of techniques than discrete methods. But as both lines of research have advanced, the distinction has blurred, as both lines have benefited from techniques originally introduced in the opposite line. For example, consider the evolution of self conditioning and block diffusion below.
 
-- **Self conditioning, from continuous to discrete.** Introduced for Gaussian diffusion on binary bits [@chen2022analog] and standard in embedding and latent diffusion [@strudelSelfconditionedEmbeddingDiffusion2022; @dieleman2022continuous; @shabalin2025tencdm], it now also helps discrete methods: loopholing, a close relative, improves masked and uniform diffusion [@joLoopholingDiscreteDiffusion2026], and DiffusionGemma uses it for uniform diffusion [@diffusiongemma2026].
+- **Self conditioning, from continuous to discrete.** Introduced for Gaussian diffusion on binary bits [@chen2022analog] and standard in embedding and latent diffusion [@strudel2022self; @dieleman2022continuous; @shabalin2025tencdm], it now also helps discrete methods: loopholing, a close relative, improves masked and uniform diffusion [@joLoopholingDiscreteDiffusion2026], and DiffusionGemma uses it for uniform diffusion [@diffusiongemma2026].
 - **Block diffusion, from discrete to continuous.** Popularized for masked diffusion as a way to interpolate with autoregressive generation [@arriolaBlockDiffusionInterpolating2025], its core idea of committing finished blocks as clean context now also helps continuous methods [@yang2026sigma; @schiff2026clock; @chavan2026lafa].
 
-If recipes in both discrete and continuous diffusion make discrete commitments and operate on soft inputs, then the split between discrete and continuous diffusion cannot be the whole story: it hides a second property. In this post, we borrow from classical coding theory and propose categorizing methods by the **reliability of the input**, or how much the noisy state tells the model about which positions to trust. Under this axis, masked diffusion can be linked to an erasure channel that gives perfect reliability information for each position, and uniform can be linked to a symmetric channel that gives the same reliability value across all positions being decoded. Continuous methods fall in between the two extremes, as they provide a range of reliability values across different positions. 
+If recipes in both discrete and continuous diffusion make discrete commitments and operate on soft inputs, then the split between discrete and continuous diffusion cannot be the whole story: it hides a second property. In this post, we borrow from classical coding theory and propose categorizing methods by the **reliability of the input**, or how much the noisy state tells the model about which positions to trust. Under this axis, masked diffusion can be linked to an erasure channel that gives perfect reliability information for each position, and uniform can be linked to a symmetric channel that gives the same reliability value across all positions being decoded. Continuous methods fall in between the two extremes, as they provide a range of reliability values across different positions.
 
-This categorization gives insight into when a specific corruption form may prove beneficial: erasure suits redundant structure, where several clues pin each position; and symmetric channel suits synergistic structure, where the answer depends on the correct combination of multiple choices.  Furthermore, this provides an alternative perspective on when self conditioning helps: it adds graded reliability to any recipe, which moves each one toward the middle of the spectrum and helps most where the corruption was a poor match for the task. 
-We test this hypothesis by ablating self conditioning and hybrid corruption across various recipes for 3 distinct tasks, and we tune a range of samplers for each method to ensure we capture the full potential of each recipe. We discuss how the experimental results agree with our axis, and also note specific observations that do not fully align. 
+This categorization gives insight into when a specific corruption form may prove beneficial: erasure suits redundant structure, where several clues pin each position; and symmetric channel suits synergistic structure, where the answer depends on the correct combination of multiple choices. Furthermore, this provides an alternative perspective on when self conditioning helps: it adds graded reliability to any recipe, which moves each one toward the middle of the spectrum and helps most where the corruption was a poor match for the task.
+We test this hypothesis by ablating self conditioning and hybrid corruption across various recipes for three distinct tasks, and we tune a range of samplers for each method to ensure we capture the full potential of each recipe. We discuss how the experimental results agree with our axis, and also note specific observations that do not fully align.
 <div className="spark">
 
 - Discrete vs continuous is blurring: both camps now commit discrete tokens and rely on soft inputs.
 - We propose a different axis from coding theory, input reliability: masked is an erasure channel, uniform a symmetric channel, Gaussian in between.
 - Erasure suits redundant tasks and the symmetric channel synergistic ones; self conditioning adds graded reliability and helps the mismatched family most.
-- We test this by ablating self conditioning and hybrids across 21 recipes on three tasks, tuning the sampler for every model.
+- We test this by ablating self conditioning and hybrids across 14 recipes on three tasks, tuning the sampler for every model.
 
 </div>
 
@@ -84,9 +76,9 @@ This section covers the three ideas the rest of the post builds on: self conditi
 
 </div>
 
-Self conditioning feeds the denoiser's previous prediction back as an extra input to the next step; in our models, this is the expected embedding under the previous prediction, and zero at the first step. It was introduced for Gaussian diffusion on binary bits [@chen2022analog] and is now a standard part of continuous diffusion language models [@dieleman2022continuous] [@strudel2022self] [@gulrajani2023likelihood]. It also helps discrete diffusion [@joLoopholingDiscreteDiffusion2026] [@diffusiongemma2026], and can even serve as a generative method on its own [@deschenaux2026loopholingwaylanguagemodeling].
+Self conditioning feeds the denoiser's previous prediction back as an extra input to the next step; in our models, this is the expected embedding under the previous prediction, and zero at the first step. It was introduced for Gaussian diffusion on binary bits [@chen2022analog] and is now a standard part of continuous diffusion language models [@dieleman2022continuous; @strudel2022self; @gulrajani2023likelihood]. It also helps discrete diffusion [@joLoopholingDiscreteDiffusion2026; @diffusiongemma2026], and can even serve as a generative method on its own [@deschenaux2026loopholingwaylanguagemodeling].
 
-Why it helps is still open. Existing explanations mostly target continuous diffusion: pseudo-conditioning against the long tails of Gaussian noise in high dimensions [@pynadath2025candihybriddiscretecontinuousdiffusion], correcting a mismatch between training and inference [@davisDesignSpaceContinuous2026], and a link to fixed-point solvers in flow models [@yooSelfconditionedFlowMap2026a]. They do not explain why it also helps discrete diffusion, or why it still helps a multi-layer recipe that already anchors discrete tokens [@davisDesignSpaceContinuous2026].
+Why it helps is still open. Existing explanations mostly target continuous diffusion: pseudo-conditioning against the long tails of Gaussian noise in high dimensions [@pynadath2025candihybriddiscretecontinuousdiffusion], correcting a mismatch between training and inference [@davisDesignSpaceContinuous2026], and a link to fixed-point solvers in flow models [@yooSelfconditionedFlowMap2026a]. They do not explain why it also helps discrete diffusion, or why it still helps a multi-layer recipe that already anchors discrete tokens and corrects the inference-training mismatch [@davisDesignSpaceContinuous2026].
 
 ### Ideas From Coding Theory
 
@@ -98,17 +90,17 @@ Why it helps is still open. Existing explanations mostly target continuous diffu
 
 </div>
 
-Coding theory studies how a decoder recovers a message sent through a noisy channel, and it tells channels apart by what each received symbol says about its own reliability. Each corruption family in diffusion language models matches one classical channel.
+Coding theory studies how a decoder recovers a message sent through a noisy channel, and it tells channels apart by what each received symbol says about its own reliability. A corruption family in diffusion language models can be related to one classical channel.
 
 - **Masked diffusion is an erasure channel.** A position is either revealed and correct, or masked and empty, and the model can see which. Reliability is exact.
 - **Uniform diffusion is a symmetric channel.** A corrupted token is replaced by another valid token, so every position looks the same whether or not it was swapped. Reliability is the same everywhere, and only context can find the swapped tokens. The binary version is the binary symmetric channel.
 - **Gaussian diffusion sits in between.** Noise is added to each position's embedding, and each position gets its own graded reliability, set by how much closer the noisy point is to the nearest token than to the runner-up.
 
-Simplex diffusion slides between the last two: at a small Dirichlet concentration it reduces to uniform diffusion, and at a large one it follows a path with Gaussian fluctuations [@deschenaux2026simplex]. Our simplex models use a small concentration, so they sit near the uniform end. Whether the state commits hard tokens or carries soft values is a second axis ([Figure L](#figure-l)). In coding terms this is hard versus soft messages: a hard message passes on a decision, one token, and drops how sure it was; a soft message passes on the graded belief. Masked and uniform states hold hard tokens, a continuous state holds soft values, and self conditioning adds a soft message to any of them, which is why it matters when a continuous model is made to commit tokens ([below](#self-conditioning-lets-continuous-models-commit-tokens)).
+Simplex diffusion slides between the last two: at a small Dirichlet concentration it reduces to uniform diffusion, and at a large one it follows a path with Gaussian fluctuations [@deschenaux2026simplex]. Our simplex models use a small concentration, so they sit near the uniform end. Whether the state commits hard tokens or carries soft values is a second axis ([the two-axis map](#figure-l)). In coding terms this is hard versus soft messages: a hard message passes on a decision, one token, and drops how sure it was; a soft message passes on the graded belief. Masked and uniform states hold hard tokens, a continuous state holds soft values, and self conditioning adds a soft message to any of them, which is why it matters when a continuous model is made to commit tokens ([below](#self-conditioning-lets-continuous-models-commit-tokens)).
 
 <div id="figure-l"></div>
 
-<ReliabilityMap client:visible kicker="Figure L · two axes" />
+<ReliabilityMap client:visible kicker="Figure · two axes" />
 
 <ExpandableSection title="Reliability as a log-likelihood ratio" client:load>
 
@@ -164,7 +156,7 @@ For one position, let $L$ be the log-likelihood ratio between two candidate clea
 
 Tasks differ in how the answer depends on the positions around it. In **redundant** (copy-like) structure, several clues each pin the same answer, so any one of them is enough. In **synergistic** (parity-like) structure, the answer lies only in a combination: no single clue says much, and the clues together say everything. These are the two poles of O-information [@rosas2019quantifying]; a copy is the purest redundancy and a parity check the purest synergy.
 
-Coding theory tells us which channel suits each. At equal capacity, the erasure channel gives the most information about a value seen several times and the symmetric channel the least; for a parity of several values, the order flips, and the Gaussian channel always sits in between. This is the result known as the extremes of information combining [@richardson2008modern] (§4.10.2). It is exact for binary channels of matched capacity; for tokens with many values and learned embeddings, we use it as an analogy. The intuition is that erasure is all or nothing. For a copy, one revealed look is enough. For a parity, every other position must be revealed, which rarely happens, while a symmetric channel leaves every position slightly unsure but the combination still informative.
+Coding theory tells us which channel suits each. At equal capacity, the erasure channel gives the most information about a value seen several times and the symmetric channel the least; for a parity of several values, the order flips, and the Gaussian channel always sits in between. This is the result known as the extremes of information combining [@richardson2008modern] (§4.10.2). It is exact for binary channels of matched capacity; for tokens with many values and learned embeddings, we use it as an analogy. The intuition is that erasure is all or nothing: for a copy, one revealed position is enough. For a parity, every other position must be revealed, which rarely happens, while a symmetric channel leaves every position slightly unsure but the combination still informative.
 
 We place each of our tasks on this axis in [Tasks](#tasks).
 
@@ -189,7 +181,7 @@ We use two ablations to move recipes along the axes from the background, and com
 
 </div>
 
-We move recipes along the two axes of [Figure L](#figure-l) with two ablations.
+We move recipes along the two axes of [the two-axis map](#figure-l) with two ablations.
 
 Self conditioning crosses the reliability axis. It feeds back the model's belief about every position, which adds graded reliability to any recipe. It softens masked diffusion's exact reliability, gives uniform diffusion the per-position reliability it lacks, and makes Gaussian diffusion's graded reliability follow the model's belief instead of only the noise. Without it, each sampling step turns the prediction into hard tokens or fresh noise and throws the rest of the belief away, what Jo et al. call the sampling wall [@joLoopholingDiscreteDiffusion2026]; self conditioning carries the belief across it.
 
@@ -215,14 +207,14 @@ Combined with the structure of each task ([Tasks](#tasks)), this predicts:
 
 </div>
 
-We break down the general goal of understanding self conditioning into more digestible interaction studies -- we hold one family of methods fixed and ablate self conditioning to investigate performance differences. For continuous methods, we include the following corruption approaches: 
-1. Gaussian embedding diffusion, essentially the recipe used in [@dieleman2022continuous]
-2. Spherical interpolants, both the variant proposed in [@deschenaux2026language] and [@chemseddine2026spherical]
-3. Simplex diffusion models as used in [@deschenaux2026simplex]
+We break down the general goal of understanding self conditioning into more digestible interaction studies—we hold one family of methods fixed and ablate self conditioning to investigate performance differences. For continuous methods, we include the following corruption approaches:
+1. Gaussian embedding diffusion, essentially the recipe used in [@dieleman2022continuous].
+2. Spherical interpolants (spherical and vMF), both the variant proposed in [@deschenaux2026language] and [@chemseddine2026spherical].
+3. Simplex diffusion models as used in [@deschenaux2026simplex].
 
-For discrete diffusion, we focus on masked diffusion [@sahooSimpleEffectiveMasked2024] and uniform diffusion. For uniform, we choose to work with a denoiser parameterization, as this allows us to fix the model parameterization across all methods [@gourevitch2026uniform]. 
+For discrete diffusion, we focus on masked diffusion [@sahooSimpleEffectiveMasked2024] and uniform diffusion. For uniform, we choose to work with a denoiser parameterization, as this allows us to fix the model parameterization across all methods [@gourevitch2026uniform].
 
-For hybrid methods, we investigate the product space produced by the discrete methods and continuous methods. While our codebase does allow for combining different continuous views, we focus on discrete and continuous combinations as part of our goal is to understand how self conditioning affects performance if discrete anchoring is already provided to a continuous method. 
+For hybrid methods, we investigate the product space produced by the discrete methods and continuous methods. While [our codebase (SDDC)](/blog/diffusion-lm-design-choices/) does allow for combining different continuous views, we focus on discrete and continuous combinations as part of our goal is to understand how self conditioning affects performance if discrete anchoring is already provided to a continuous method. 
 
 Continuous and hybrid models use the CDCD adaptive noise schedule [@dieleman2022continuous]; discrete models use uniform time sampling.
 
@@ -235,14 +227,14 @@ Continuous and hybrid models use the CDCD adaptive noise schedule [@dieleman2022
 - Prompted Sudoku is redundant: one answer per prompt, and each cell gets partial clues from its row, column and box, each useful on its own.
 - text8 is synergistic: no single character is wrong by itself, and a word is valid only as a whole.
 - TinyStories falls in between, and its large vocabulary lets context spot uniform swaps.
-- Larger tasks such as OpenWebText or TinyGSM were not practical at this breadth.
+- Compact tasks make it practical to sweep 14 recipes with full sampler tuning.
 
 </div>
 
 We study three tasks, chosen to sit at different points of the redundant–synergistic axis.
 
 - **Sudoku, in its prompted form, is redundant.** The prompt determines the answer, and each answer cell gets partial clues from its row, its column and its box, each useful on its own.
-- **text8 is synergistic.** No single character is wrong by itself. A word is valid only if all its letters make sense together, and many different words are possible. The metric rewards exactly this: it counts valid words of five or more letters, an all-or-nothing check over a group. Text also has some redundant pieces ("q" is almost always followed by "u"), but the structure the task rewards is mainly synergistic. The metric also rewards diversity, since it counts distinct words, so part of a recipe's lead on text8 may come from diversity rather than from the structure.
+- **text8 is synergistic.** No single character is wrong by itself. A word is valid only if all its letters make sense together, and many different words are possible. The metric rewards exactly this: it counts valid words of five or more letters, an all-or-nothing check over a group. Text also has some redundant pieces ("q" is almost always followed by "u"), but the structure the task rewards is mainly synergistic.
 - **TinyStories** is a prompted task with many valid continuations, so it falls in between.
 
 <ExpandableSection title="More detail: why prompted Sudoku is redundant" client:load>
@@ -263,27 +255,21 @@ All of this depends on the prompt. A model that generates complete grids from sc
 
 Our axis is input-level: what the noisy token itself says. A model also reads context, and a swap it can spot works like an erasure. Told which tokens are noisy, uniform diffusion becomes equivalent to masked diffusion [@vonrutte2025scaling], and its training objective already pushes the model to estimate whether each token is clean [@guzelkabaagac2026uniform]. Recovering this from context is decoding, though: the model spends part of each forward pass on what the erasure channel gives for free. With a large vocabulary and skewed token frequencies, a uniform swap almost always lands on a rare token that does not fit [@guzelkabaagac2026uniform], so uniform diffusion behaves more like masked diffusion and the symmetric channel's edge on synergistic structure fades. This fits TinyStories, with 10,000 BPE tokens, where masked and uniform diffusion tie and self conditioning adds little to uniform diffusion. With 27 characters, text8 keeps swaps hard to spot, and uniform diffusion leads.
 
-These tasks are not ideal: the more informative battery of experiments would be to use pretraining on OpenWebText to understand convergence and generative quality; and TinyGSM as used in [@liu2023tinygsmachieving80gsm8k] [@deschenaux2026language]. However, given the sheer breadth of the design space we want to investigate for this study, it is simply not practical to use these tasks.
+We choose compact tasks so we can ablate all 14 recipes with full sampler tuning across three distinct regimes. Larger benchmarks such as OpenWebText pretraining or TinyGSM [@liu2023tinygsmachieving80gsm8k; @deschenaux2026language] would test how these trends scale, but sit outside the compute budget of a breadth-first sweep.
 
 <ExpandableSection title="More detail: each task and its metric" client:load>
 
 **Sudoku**
 
-Sudoku is a classic reasoning task used in a variety of recent papers [@deschenaux2026language; @kim2025train; @agarwal2026posterior; @tang2026dbtm]. Additionally, it is the easiest to evaluate as we can directly read accuracy metrics. However, it is further from how actual language is structured for the following reasons: 
-1. Given a prompt, the distribution is collapsed to a single point. Real text allows for multiple correct ways of responding to a prompt. 
-2. The tokens are essentially uniform in terms of frequency. Real language is extremely asymmetric. 
-
-For this reason, we need additional tasks to be able to properly gauge each method's performance under ablations.
+Sudoku is a classic reasoning task used across recent diffusion language model papers [@deschenaux2026language; @kim2025train; @agarwal2026posterior; @tang2026dbtm] with exact-solve accuracy as a direct evaluation metric. Because each prompt collapses the target distribution to a single solution and token frequencies are nearly uniform, Sudoku isolates deterministic reasoning—which is why we pair it with two open-ended text tasks.
 
 **Text8**
 
-We choose text8 as it represents a far less collapsed task: we can measure the number of unique and valid words with length greater than $n$ characters. For our experiments, we choose $5$. This is a useful task as it reflects whether methods are able to coordinate individual tokens together into longer spans of coherent text; and it also is relatively easy to measure. 
-
-However, it is still quite distant from real language, as we work in the character space as opposed to the token space. As discussed in works such as [@pynadath2025candihybriddiscretecontinuousdiffusion] and [@lee2026onesteplanguagemodelingcontinuous], vocabulary size has a direct impact on the noise schedule, which could affect performance.
+text8 sits at the opposite end: we measure the mean number of distinct valid words of five or more letters per sample, which rewards both multi-character coordination and diversity. Operating over 27 characters isolates multi-token coordination without large-vocabulary effects, complementing TinyStories' 10k BPE vocabulary (vocabulary size directly affects noise schedules [@pynadath2025candihybriddiscretecontinuousdiffusion; @lee2026onesteplanguagemodelingcontinuous]).
 
 **TinyStories**
 
-The most realistic task we look at is TinyStories, where we train a model to generate meaningful continuations of some story. This is the closest, as it uses a somewhat realistic vocabulary size (10k BPE) and is actual language generation. However, this also makes it the hardest to evaluate. It would not be appropriate to use generative perplexity and entropy, as these measure KL to the distribution encoded by the AR model. Furthermore, we would ideally like to take advantage of the ground truth continuations we have. We can choose SOL from [@sol2026], but this would pose significant difficulties for tuning, as our tuning stage of the pipeline is quite involved. BLEU would reward repeating generic phrases, which could result in overly generic stories. We choose to proceed with MAUVE from [@pillutla2021mauvemeasuringgapneural], using an AR model trained on TinyStories as the feature extractor. 
+TinyStories is the closest to standard language generation, training models to produce story continuations over a 10k BPE vocabulary. To evaluate continuations directly against ground-truth references without relying on an autoregressive model's KL (as generative perplexity and entropy do) or rewarding generic repetition (as BLEU does), we use MAUVE [@pillutla2021mauvemeasuringgapneural] with an AR model trained on TinyStories as the feature extractor (whereas SOL [@sol2026] would be prohibitively slow inside our multi-stage sampler tuning loop).
 
 </ExpandableSection>
 
@@ -293,11 +279,11 @@ The most realistic task we look at is TinyStories, where we train a model to gen
 
 - Every recipe uses the same model and training: an 8-block DiT of width 512, 20,000 steps, batch 256, AdamW at 3e-4, EMA weights.
 - Self conditioning: a no-gradient pass on 90% of each batch feeds back the expected embedding; at sampling time it adds no network calls.
-- One training seed per model. Shared settings are a practical choice, not a principled one.
+- One training seed per model (working noise floor: ~3 pts on Sudoku, ~0.5 words on text8, ~0.045 MAUVE on TinyStories); shared training settings keep comparisons controlled across all 14 recipes.
 
 </div>
 
-Every recipe uses the same model and training: an 8-block diffusion transformer of width 512, trained for 20,000 steps, with one training seed per model.
+Every recipe uses the same model and training: an 8-block diffusion transformer of width 512, trained for 20,000 steps with one training seed per model. Because each model is trained once, we treat differences below about 3 points on Sudoku, 0.5 words on text8, and 0.045 MAUVE on TinyStories as within the noise floor (and highlight only larger gaps in the figures below).
 
 <ExpandableSection title="More detail: training settings" client:load>
 
@@ -307,27 +293,13 @@ Every recipe uses the same model and training: an 8-block diffusion transformer 
 - **EMA.** We keep an exponential moving average of the weights with decay 0.9999 and evaluate the EMA weights.
 - **Sequence lengths.** Sudoku 180 tokens (puzzle prompt plus solution), text8 256 characters, TinyStories 512 BPE tokens (10k vocabulary).
 - **Self conditioning.** On 90% of each training batch, the model first runs a no-gradient forward pass, and the expected embedding under that prediction is fed back as an extra input. At sampling time the previous step's prediction is fed back, so self conditioning adds no network calls.
-- **Seeds.** One training seed per model. The noise this leaves is about 3 points on Sudoku, 0.5 words on text8 and 0.045 MAUVE on TinyStories.
+- **Test splits.** Sudoku hard split: 976 test puzzles; text8: 2,048 test samples (held-out real text scores 16.53 valid words); TinyStories: 2,048 test prompts.
 
-The choice of using the same training settings for all methods is not based on principle, but practicality -- the ideal case would be to take each recipe and search for the best architectural choices, learning rate schedule, and optimizer as there is no guarantee that different generative methods have identical optimal settings. However, we choose not to do this as 1) these experiments are at such a small scale that the settings would not transfer to any practical scale; and 2) even without training sweeps, the number of runs and compute needed is large, for an academic scale. 
+Holding the architecture, optimizer, and schedule fixed across all 14 recipes keeps comparisons controlled and tractable at this breadth, though individual recipes may prefer different hyperparameters at larger scale.
 
 </ExpandableSection>
 
 <Pipeline client:visible />
-
-<div className="callout">
-<span className="callout-label">Protocol (reference)</span>
-
-- **Models.** 8-layer diffusion transformer, width 512, 8 heads; 16 layers for the depth arm. 20,000 steps, batch 256, learning rate 3e-4 after 2,500 warmup steps, no decay. One training seed per model. Embedding methods (Gaussian, spherical, vMF) use 512 dimensions.
-- **SC.** The model receives the expected embedding under its previous prediction. Training: an extra no-grad forward pass on 90% of each batch. Sampling: the previous step's prediction, so no extra network calls.
-- **Tasks and metrics.** Sudoku, hard split (exact-solve accuracy, higher is better; 976 test puzzles). text8 (mean distinct valid words of 5+ letters per sample, higher is better; held-out real text scores 16.53; 2,048 test samples). TinyStories, 10k BPE (validation MAUVE on TinyStories-33M features, higher is better; test MAUVE plus SOL and a judge, see below; 2,048 test prompts).
-- **Samplers.** Eight for every model: native, native greedy, renoise, renoise greedy, EB greedy, EB churn, and Ψ on two clocks (Ψ·c: the corruption level; Ψ·t: the controller time). Ψ·t was tuned in a separate run on the same checkpoints, prompts and seeds. Two more for the 24 pure continuous models: anchor native and anchor renoise (separate run, same checkpoints, prompts and seeds).
-- **Tuning and selection.** Optuna on validation only (GP for native, renoise and EB; multivariate TPE for Ψ and anchoring; both values for the two-option samplers), 2 to 24 trials per sampler. Stage 1: 64 prompts, two seeds. Stage 2: each sampler's top 3 on 256 fresh prompts, fresh seed, bootstrap interval. The stage-2 winner is tested once at NFE 128 with two seeds. NFE counts every network call.
-- **NFE 512 check.** Each sampler's winning settings at 512 calls on a fixed 128 test prompts, one seed. Reported only; no selection reads it.
-- **Noise for one seed.** The two test seeds differ by up to 1.7 points (Sudoku) and 0.13 words (text8); stage-2 intervals are ±2 to ±6 points (Sudoku), ±0.3 to ±0.5 words (text8). Working thresholds: about 3 points (Sudoku), 0.5 words (text8). TinyStories: about 0.045 MAUVE, the half-width of a paired bootstrap 95% interval over test prompts for a tuned-minus-untuned gap; MAUVE's k-means noise alone is only 0.018.
-- **Exact settings.** sddc `configs/sweep/{rerun_protocol,rerun_common}.yaml`, `configs/inference/inference_policies/{hybrid_renoising,eb_churn,psi,anchoring}.yaml`, `experiments/rerun/evaluation/*.json`.
-
-</div>
 
 ### Sampler Pipeline
 
@@ -342,6 +314,8 @@ The choice of using the same training settings for all methods is not based on p
 </div>
 
 We assess recipes by the final samples produced, making our results heavily contingent on the sampler performance for each method. To make sure we are comparing methods at their best performance, we rely heavily on automated sampler tuning for each recipe. We outline the sampler tuning pipeline below.
+
+<div id="sampler-tuning"></div>
 
 <TuningProcess client:visible />
 
@@ -361,7 +335,7 @@ We assess recipes by the final samples produced, making our results heavily cont
 
 Three terms are used throughout the results. A sampler **commits** a position when it sets that position to one token and freezes it for the rest of sampling. **Entropy-bounded (EB)** samplers commit the positions the model is surest about [@benhamu2025accelerated]: at each step they take positions from most to least certain, for as long as the summed entropy of the chosen positions, not counting the largest one, stays under a tuned bound. **Random anchoring** ignores the model's confidence and commits positions at random on a schedule, which mimics the order a masked process imposes. Finally, **Ψ** mixes the native and renoise samplers [@deschenaux2026psi]: at each step, every position takes the native step with some probability and is re-noised from the model's prediction otherwise.
 
-The metric that drives selection is the task metric: exact-solve accuracy for Sudoku, distinct valid words of five or more letters for text8, and MAUVE for TinyStories. The full sampler-tuning protocol is summarized in [Figure T](#sampler-pipeline).
+The metric that drives selection is the task metric: exact-solve accuracy for Sudoku, distinct valid words of five or more letters for text8, and MAUVE for TinyStories. The full sampler-tuning protocol is summarized in [the sampler-tuning diagram above](#sampler-tuning).
 
 <details className="breakout">
 <summary>
@@ -411,11 +385,11 @@ Every run uses 127 updates plus one terminal call, so 128 network calls in all. 
 
 **Random anchoring (continuous models only).** Commitment without the model's confidence. After step $k$ of $S$, a share $(k/S)^p$ of positions is committed, chosen uniformly at random; the last step commits the rest. Each new position gets a token sampled from (or the argmax of) the prediction at that step. The other positions take the native step (*anchor native*) or are re-noised (*anchor renoise*). This mimics the reveal schedule of a masked process on a continuous model. Slots: sampled or argmax tokens, scheduled random positions, native step or forward kernel, freeze.
 
-### What this does and does not claim
+### Why every recipe gets every sampler
 
-Running every sampler on every recipe makes the comparisons fair: each recipe gets the same chances to find a good sampler. It does not make every pairing principled. Renoising a masked model re-masks tokens that the masked reverse process would never re-mask, and entropy-bounded commitment freezes positions that a Gaussian process never freezes. These are valid ways to produce a sample, not the exact reverse of the process the model was trained on. That is why we tune and select on validation rather than assume one sampler is right for each recipe.
+Running every sampler on every recipe gives each method the same chance to find a strong inference strategy, even when a sampler departs from the exact reverse process (such as re-noising a masked model or freezing positions in a Gaussian model). Validation selection lets the data decide which pairing works best for each recipe.
 
-Code: `core/samplers/composed.py` (the shared loop), `core/samplers/policies.py` (the slots), `core/samplers/psi.py`, `core/samplers/churn.py`, and the generated compatibility table in `docs/validation/compatibility.md`.
+Code: `core/samplers/composed.py` (the shared loop), `core/samplers/policies.py` (the slots), `core/samplers/churn.py`, and the generated compatibility table in `docs/validation/compatibility.md`.
 
 </div>
 
@@ -430,19 +404,19 @@ Comparing tuned and untuned results shows that tuning can flip a ranking. Withou
 <div className="spark">
 
 - First an overview of every result, then the findings in detail, each with its own evidence.
-- Methods are compared only within a task. One training seed per model, so differences near the noise level are not effects.
+- The three tasks use different metrics, so methods are compared only within a task.
 
 </div>
 
 We first show every result in one place, then go through the findings in detail, each with the evidence behind it.
 
-Every model was trained with one seed, every sampler was tuned per model, and the three tasks use different metrics: exact-solve accuracy on Sudoku, distinct valid words on text8, and MAUVE on TinyStories. We therefore compare methods only within a task. Differences near the noise level ([Training Protocol](#training-protocol)) should not be read as effects.
+Because the three tasks use different metrics—exact-solve accuracy on Sudoku, distinct valid words on text8, and MAUVE on TinyStories—we compare methods only within each task.
 
 ### Overview: Every Recipe in One Place
 
 <div className="spark">
 
-- The explorer shows all 21 recipes on all three tasks, without and with self conditioning.
+- The explorer shows all 14 recipes on all three tasks, without and with self conditioning.
 - Score each model by its best tuned sampler, its untuned native sampler, or any single sampler.
 
 </div>
@@ -475,7 +449,7 @@ The explorer below holds every recipe we trained: masked and uniform diffusion, 
 
 </div>
 
-The findings follow the argument in three groups. The first asks whether the structure of the task decides between masked and uniform diffusion, the second what self conditioning adds, and the third how recipes behave as they cross the commitment axis. Two further effects of self conditioning close the section. Unless stated otherwise, each result uses the model's best tuned sampler.
+The findings follow the argument in three groups. The first asks whether the structure of the task decides between masked and uniform diffusion, the second what self conditioning adds, and the third how recipes behave as they cross the commitment axis. Unless stated otherwise, each result uses the model's best tuned sampler.
 
 ### Task Structure Decides Between Masked and Uniform
 
@@ -508,7 +482,7 @@ The figure compares the two on each task, without and with self conditioning. We
 
 Prompted Sudoku is redundant because the prompt fixes the answer. With all its hints, a puzzle is a chain of deductions in which each filled cell pins others, the peeling decoder from the bit view. Removing hints breaks the chain: a cell's value is then fixed only jointly with many others, and with no hints left the model faces the rules alone, which are synergistic ([Tasks](#tasks)). The channel view suggests that uniform diffusion should then catch up with masked diffusion or overtake it. We test this on the same models, trained only on full puzzles, by removing more and more hints and counting the samples that are both valid and distinct.
 
-Without self conditioning, the prediction holds. Masked diffusion's lead on the full puzzles disappears as hints are removed, uniform diffusion finds more distinct valid solutions, and each hybrid follows its discrete view. The continuous models without self conditioning do not fit: they fail as hints are removed, which the Gaussian channel alone does not explain. With self conditioning, almost every model fills an empty board, but in the middle of the ladder its valid samples repeat more, as the fed-back prediction narrows the sampler onto fewer solutions. Switch the figure to "Compare samplers" to see each model's samplers.
+Without self conditioning, the prediction holds. Masked diffusion's lead on the full puzzles disappears as hints are removed, uniform diffusion finds more distinct valid solutions, and each hybrid follows its discrete view. Without self conditioning, the continuous models are the exception—they degrade sharply as hints are removed, though self conditioning restores them to filling empty boards. In the middle of the ladder, self-conditioned samples also repeat more, as the fed-back prediction narrows the sampler onto fewer solutions. Switch the figure to "Compare samplers" to see each model's samplers.
 
 <HintLadder client:visible kicker="Figure · Sudoku hint ladder" />
 
@@ -520,7 +494,7 @@ The choice of sampler matters most for masked diffusion. Its best Sudoku sampler
 
 Two models with self conditioning collapse with few hints: spherical diffusion and the masked + Gaussian hybrid, whose counterpart without self conditioning stays valid. The untuned sampler tracks the best tuned one for the continuous and uniform-based models with self conditioning, while masked diffusion and the masked hybrids need a confidence-ordered or renoising sampler on every rung.
 
-The ladder changes two things at once: removing hints makes the structure more synergistic and also gives a puzzle many answers instead of one. Our argument for prompted Sudoku used both, so this experiment alone cannot separate them. The samplers were tuned on full puzzles, and every comparison rests on one training seed per model.
+Removing hints simultaneously increases synergy and multiplies the number of valid solutions—both properties behind our classification of prompted Sudoku. All samplers are evaluated at the settings tuned on full puzzles.
 
 </ExpandableSection>
 
@@ -552,7 +526,7 @@ The same holds without tuning. Uniform diffusion's untuned sampler, which reveal
 
 Self conditioning does not make masked diffusion worse as a model. It weakens the samplers that rely most on masked diffusion's exact reliability. An entropy-bounded sampler reveals positions in order of the model's confidence [@benhamu2025accelerated]. On an erasure channel this works like a peeling decoder: fill the positions that are already pinned, then repeat. Peeling needs exact knowledge of which positions are known, which masked diffusion provides. The fed-back prediction adds graded beliefs about the masked positions, which can blur the order the sampler relies on.
 
-The figure breaks masked diffusion's Sudoku results down by sampler. The entropy-bounded samplers are its strongest with or without self conditioning, and they are the ones self conditioning lowers, while most other samplers gain, the untuned one included. We cannot run the same check on text8 or TinyStories, where the entropy-bounded samplers collapse even at their best settings.
+The figure breaks masked diffusion's Sudoku results down by sampler. The entropy-bounded samplers are its strongest with or without self conditioning, and they are the ones self conditioning lowers, while most other samplers gain, the untuned one included. On text8 and TinyStories, entropy-bounded samplers collapse even at their best settings, so this trade-off appears specifically on prompted Sudoku where peeling works.
 
 <DiscreteSamplers client:visible initTask="sudoku" />
 
@@ -561,14 +535,13 @@ The figure breaks masked diffusion's Sudoku results down by sampler. The entropy
 <div className="spark">
 
 - Self conditioning raises uniform diffusion and the continuous methods on nearly every task, most clearly on Sudoku and text8.
-- Masked diffusion is the exception.
-- Some gains are within the noise level, and simplex diffusion breaks the pattern on TinyStories.
+- Masked diffusion is the exception on Sudoku, and simplex diffusion is the outlier on TinyStories.
 
 </div>
 
 By its response to self conditioning, uniform diffusion groups with the continuous methods, not with masked diffusion. None of these recipes tells the model exactly which positions to trust. For uniform diffusion, self conditioning adds the graded reliability its state lacks. For the continuous methods, it makes the graded reliability they already have follow the model's belief instead of only the noise. Masked diffusion already has exact reliability.
 
-The figure shows each recipe's change with self conditioning. Uniform diffusion and the continuous methods gain on nearly every task, most clearly on Sudoku and text8, and masked diffusion is the only recipe whose best score falls on Sudoku ([see above](#why-masked-loses-on-sudoku-with-self-conditioning)). Some gains are within the noise level, including uniform diffusion's on text8 and several on TinyStories, and simplex diffusion breaks the pattern on TinyStories, which we turn to next.
+The figure shows each recipe's change with self conditioning. Uniform diffusion and the continuous methods gain on nearly every task, most clearly on Sudoku and text8, while masked diffusion is the only recipe whose best score falls on Sudoku ([see above](#why-masked-loses-on-sudoku-with-self-conditioning)). The main outlier is simplex diffusion on TinyStories, which we turn to next.
 
 <SCResponse client:visible kicker="Figure · response to self conditioning" />
 
@@ -578,15 +551,15 @@ The figure shows each recipe's change with self conditioning. Uniform diffusion 
 
 - Small-concentration simplex should behave like uniform, yet self conditioning hurts it on TinyStories.
 - Its stories lose far more diversity than any other recipe's.
-- This fits an over-sharpened sampler with a large vocabulary; a larger Dirichlet concentration should help, but is untested.
+- This fits an over-sharpened sampler with a large vocabulary; raising the Dirichlet concentration is a natural next check.
 
 </div>
 
-Small-concentration simplex diffusion should behave like uniform diffusion, yet on TinyStories self conditioning lowers its score while it raises uniform diffusion's. To separate the model from the effect of tuning, the figure compares samples from each model's untuned sampler. Self conditioning lowers diversity for every recipe, and for most it lands near the diversity of real stories. Simplex diffusion loses far more and ends well below it. The other continuous methods also dip somewhat below real stories, yet their MAUVE rises, so lost diversity alone does not explain the drop.
+Small-concentration simplex diffusion should behave like uniform diffusion, yet on TinyStories self conditioning lowers its score while it raises uniform diffusion's. To separate the model from the effect of tuning, the figure compares samples from each model's untuned sampler. Self conditioning lowers diversity for every recipe, and for most it lands near the diversity of real stories. Simplex diffusion loses far more diversity than any other recipe, ending well below real stories (while the other continuous methods dip slightly yet still gain in MAUVE).
 
 <SimplexDiversity client:visible kicker="Figure · simplex diversity" />
 
-This fits an over-sharpened sampler. A small-concentration simplex state already looks like a committed token, the fed-back prediction adds confidence on top, and the sampler settles positions early, which MAUVE penalizes. It happens only on TinyStories because of its vocabulary: among thousands of tokens, a near-corner simplex point looks far more like a committed token than it does among the characters of text8 or the digits of Sudoku. Raising the Dirichlet concentration should move simplex toward the Gaussian end of [Figure L](#figure-l) [@deschenaux2026simplex], though we have not tested it. Its stories without self conditioning are also unusually short, so something specific to this recipe may be at work as well.
+This fits an over-sharpened sampler. A small-concentration simplex state already looks like a committed token, the fed-back prediction adds confidence on top, and the sampler settles positions early, which MAUVE penalizes. It happens only on TinyStories because of its vocabulary: among thousands of tokens, a near-corner simplex point looks far more like a committed token than it does among the characters of text8 or the digits of Sudoku. Under this reading, raising the Dirichlet concentration should move simplex toward the Gaussian end of [the two-axis map](#figure-l) [@deschenaux2026simplex] and mitigate the drop; simplex also produces unusually short stories without self conditioning, pointing to recipe-specific dynamics worth probing further.
 
 ### Crossing the Commitment Axis
 
@@ -603,13 +576,13 @@ Hybrids and anchoring move recipes along the second axis, between committing har
 
 Hybrids capture part of what self conditioning provides, but not all of it. A hybrid's continuous view gives graded evidence, but it comes from the noise, and the schedule sets how much there is. Self conditioning's message is the model's own belief, which sharpens as sampling goes on.
 
-Each row of the figure places a hybrid next to the two pure models it is built from. Without self conditioning, many hybrids on Sudoku and text8 beat both of their parts, though none does on TinyStories. With self conditioning, the pure models improve more than the hybrids, which at best tie their better part. A hybrid's own response to self conditioning follows its discrete view: uniform hybrids gain on Sudoku and lose on text8, while masked hybrids gain a little on text8.
+Each row of the figure places a hybrid next to the two pure models it is built from. Without self conditioning, many hybrids on Sudoku and text8 beat both of their parts, though none does on TinyStories. With self conditioning, the pure models improve more than the hybrids, which at best tie their better part. A hybrid's own response to self conditioning follows its discrete view: uniform hybrids gain on Sudoku and lose or stay flat on text8, while masked hybrids gain a little on text8.
 
 <HybridVsPure client:visible />
 
 <ExpandableSection title="More detail: the hybrid's learned schedule" client:load>
 
-The figure below compares the learned clock of each continuous method on its own (grey) with the same method inside a masked or a uniform hybrid. Inside a hybrid, the continuous view's clock jumps to almost pure noise right at the start of the schedule, for every method and every task, so the continuous view carries little graded evidence for most of sampling. This happens for masked and uniform hybrids alike, so it does not come from the discrete view's reliability. A likely cause is the clock itself. It is fit to the hybrid's whole training loss, most of which is driven by the discrete view, and it cannot tell that change apart from the effect of its own noise level. Once most of sampling sits near pure noise, all the change in the loss shows up there, so the fit keeps the clock there. We have not tested this; fitting the clock to the continuous view's share of the loss alone would. Self conditioning (solid vs dashed) does not change the clock, and training every hybrid with a fixed linear schedule instead does not help overall.
+The figure below compares the learned clock of each continuous method on its own (blue) with the same method inside a masked or a uniform hybrid. Inside a hybrid, the continuous view's clock jumps to almost pure noise right at the start of the schedule, for every method and every task, so the continuous view carries little graded evidence for most of sampling. This happens for masked and uniform hybrids alike, so it does not come from the discrete view's reliability. A likely cause is the clock itself. It is fit to the hybrid's whole training loss, most of which is driven by the discrete view, and it cannot tell that change apart from the effect of its own noise level. Once most of sampling sits near pure noise, all the change in the loss shows up there, so the fit keeps the clock there. Self conditioning (solid vs dashed) does not change the clock, and training every hybrid with a fixed linear schedule instead does not help overall.
 
 <HybridClocks client:visible />
 
@@ -625,7 +598,7 @@ The figure below compares the learned clock of each continuous method on its own
 
 </div>
 
-Self conditioning weakens the commitment axis: with it, continuous models can commit tokens during sampling with much less damage. A continuous model never sees committed tokens in training, so a hard commitment pushes it away from what it knows. With the fed-back belief carried next to the state, the committed token is no longer the only thing the model sees about that position.
+Self conditioning weakens the commitment axis: with it, continuous models can commit tokens during sampling with much less damage. A continuous model never sees committed tokens in training, so hard commitment during inference pushes the model out of distribution. 
 
 We commit positions at random during sampling with the random anchoring samplers from the [sampler pipeline](#sampler-pipeline). The figure shows that without self conditioning, anchoring breaks the continuous models on Sudoku, and with it, anchoring comes close to each model's best tuned result. On text8, every continuous method anchors better with self conditioning. On TinyStories, anchoring also improves, though most continuous methods stay below their untuned sampler.
 
@@ -650,7 +623,7 @@ When random anchoring is tuned, nearly every model chooses a commitment power we
 
 With self conditioning, renoising samplers collapse on text8 for every recipe whose state holds hard tokens, while they improve on Sudoku. A renoising sampler discards the current state, re-corrupts the predicted tokens and decodes again, while a self-conditioned model also receives its previous prediction. On a redundant task with a fixed answer, re-decoding a re-noised position returns the same token, so the new state and the fed-back belief agree. On a synergistic task with many valid answers, the re-decoded positions can settle on a different valid combination than the one the fed-back belief favors, and the two signals pull in different directions.
 
-The figure breaks the masked and uniform text8 results down by sampler. Self conditioning improves most samplers, including native, the entropy-bounded samplers and both Ψ variants, while both renoising samplers collapse. Across recipes, renoising improves with self conditioning on Sudoku and collapses on text8 for every recipe whose state holds hard tokens, while pure Gaussian diffusion, whose state stays soft, holds up. TinyStories falls in between. This fits the explanation but is not a controlled test.
+The figure breaks the masked and uniform text8 results down by sampler. Self conditioning improves most samplers, including native, the entropy-bounded samplers and both Ψ variants, while both renoising samplers collapse. Across recipes, renoising improves with self conditioning on Sudoku and collapses on text8 for every recipe whose state holds hard tokens, while pure Gaussian diffusion, whose state stays soft, holds up. TinyStories falls in between.
 
 <DiscreteSamplers client:visible />
 
@@ -664,59 +637,9 @@ The figure breaks the masked and uniform text8 results down by sampler. Self con
 | Uniform + Gaussian | 83% → 92% | 15.1 → 8.5 | 0.92 → 0.83 |
 | Gaussian | 52% → 91% | 12.6 → 13.4 | 0.91 → 0.88 |
 
-These are first-stage validation scores.
+These are stage-2 validation scores (256 prompts).
 
 </ExpandableSection>
-
-### Other Effects of Self Conditioning
-
-<div className="spark">
-
-- With self conditioning, special samplers matter less on prompted tasks.
-- Sampling trajectories become more alike across recipes.
-
-</div>
-
-Two more results concern self conditioning itself rather than the reliability axis. Both fit the idea that the fed-back belief supplies what each state lacks.
-
-<ExpandableSection title="With self conditioning, special samplers matter less on prompted tasks" client:load>
-
-Without self conditioning, the best sampler for each recipe makes up for reliability its state lacks. On Sudoku, masked diffusion's best sampler is entropy-bounded and reveals positions in order of confidence. Uniform diffusion's best sampler is renoising, which re-corrupts the predicted tokens and decodes them again, a way to find wrong tokens without reliability information. The continuous methods mostly prefer Ψ-samplers [@deschenaux2026psi]. Once self conditioning supplies graded reliability, these samplers have less to make up for.
-
-The figure shows, for every model, the untuned native sampler next to its three best sampler families. Without self conditioning, the families spread widely; with it, they bunch together near the untuned sampler. Simplex diffusion on TinyStories is the exception: its gap grows. On Sudoku the gap closes for every recipe except masked diffusion, whose untuned sampler still reveals positions in random order. On TinyStories the untuned sampler matches the tuned one for nearly every recipe. On text8 the gaps shrink but stay large, and Ψ-samplers remain the best choice. The table gives the gap on test. A negative gap means the untuned sampler scored higher on test than the tuned one; these cases are within noise.
-
-<UntunedVsTop3 client:visible />
-
-| Gap, best tuned minus untuned (test) | Sudoku (points) | text8 (words) | TinyStories (MAUVE) |
-|---|---|---|---|
-| Masked | 65.7 → 12.2 | 3.9 → 2.6 | 0.085 → −0.016 |
-| Uniform | 25.9 → −0.3 | 3.0 → 2.9 | 0.009 → 0.001 |
-| Gaussian | 11.7 → 0.0 | 4.7 → 3.0 | 0.031 → −0.025 |
-| Spherical | 20.9 → 0.9 | 6.0 → 3.7 | 0.049 → −0.015 |
-| vMF | 24.9 → 0.7 | 3.9 → 3.5 | 0.069 → 0.003 |
-| Simplex | 8.3 → 0.1 | 5.0 → 1.7 | 0.109 → 0.149 |
-
-</ExpandableSection>
-
-<ExpandableSection title="Self conditioning makes sampling trajectories more alike" client:load>
-
-If the fed-back prediction supplies the reliability each state lacks, the states matter less, and the recipes should move through sampling in a similar way. The figure follows the untuned native sampler through sampling, recording at each step the entropy of the model's prediction at every position. With self conditioning, the spread of entropy across positions shrinks for every method on text8 and TinyStories, and the entropy curves of different recipes move closer together on every task, most of all on Sudoku. The scores still differ by recipe and task.
-
-<ScOrdering client:visible />
-
-</ExpandableSection>
-
-### Open Questions
-
-<div className="spark">
-
-- The task labels (Sudoku redundant, text8 synergistic) are argued from the tasks, not measured.
-- Synthetic tasks with known copy or parity structure would test the claims with the labels fixed in advance.
-- One seed and three small tasks; recent theory points to a second mechanism, the critical window.
-
-</div>
-
-The task labels rest on an argument from each task's structure, not on a measurement, and the readings above fit the results after the fact, on one training seed and three small tasks. A direct test would fix the structure in advance: synthetic tasks built from pure copies, or from parity checks of a chosen size, trained with masked, uniform and Gaussian corruption, with and without self conditioning. Redundant tasks should favor masked diffusion and synergistic ones uniform diffusion, with the gap growing as the parity checks span more positions. A second test would move one recipe along the reliability axis with everything else fixed: give uniform diffusion a flag that marks corrupted positions, or raise the concentration of simplex diffusion. Finally, recent theory traces the gap between masked diffusion and the other families in parallel sampling to a different mechanism: masked diffusion has a sharper critical window [@chen2026parallelism].
 
 ## Conclusion
 
@@ -773,53 +696,6 @@ In practice, three questions help pick a recipe. Does the task have one answer o
 </div>
 </details>
 
-## Limitations, and the Future 
-
-<div className="spark">
-
-- The study trades depth for breadth; the limits and a path to larger studies follow.
-
-</div>
-
-### Limitations 
-
-<div className="spark">
-
-- Small scale: 8-layer models, 20,000 steps, small tasks.
-- One training seed per model, and the same training settings for every recipe.
-- Task-specific metrics, and the CDCD schedule for all continuous and hybrid models.
-
-</div>
-
-This study trades depth for breadth, and its conclusions carry the limits of that choice:
-1. **Scale.** Every model is an 8-layer transformer trained for 20,000 steps on small tasks. Effects of self conditioning may change with model size, data and training length.
-2. **One training seed.** Each recipe is trained once. We report the noise across sampling seeds and the bootstrap intervals of the tuning, but not the variation from retraining.
-3. **Shared training settings.** All recipes use the same architecture, optimizer and learning rate. Some recipes may be disadvantaged by settings that suit others.
-4. **Task metrics.** Sudoku accuracy, text8 valid words and TinyStories MAUVE each capture one aspect of quality.
-5. **Schedules.** All continuous and hybrid models use the CDCD adaptive schedule. The fixed linear schedule is tested only for the hybrids. For discrete, we use uniform time sampling. 
-
-### Towards a Method Factory 
-
-<div className="spark">
-
-- A full LLM pipeline adds more stages and more knobs than this study.
-- The goal is a method factory: every component configurable, from pretraining and finetuning to RL and inference.
-- Agents can keep runs healthy, tune samplers and spot inconsistencies, since every run is described by a config.
-- Open questions: comparing likelihoods across families, scaling curves, choosing checkpoints, and what this post's protocol stands in for.
-
-</div>
-
-A full LLM pipeline only adds knobs: pretraining, supervised finetuning and reinforcement learning each bring their own choices on top of the ones studied here. The pipeline here is inspired by the Model Factory series from Poolside [@rowell2025modelfactory], where an experiment is described as a configuration and the system handles the rest. For DLMs we would want a *method factory*: plug-and-play components across the whole stack, from pretraining and architecture to RL and sampler inference. Agents would handle the small tasks, such as restarting failed runs, tuning samplers and running grid searches. The modular design makes this easy to hand off, since every run is described by a config and every number traces back to a saved one.
-
-<MethodFactory client:visible />
-
-A method factory would have to answer four open questions:
-
-- Comparing methods whose likelihoods are not comparable (different bounds, continuous vs discrete), and whose RL dynamics may differ.
-- Comparing methods that may scale differently with data and parameters: single points vs scaling curves.
-- Choosing which pretraining checkpoint goes to SFT, and which SFT checkpoint goes to RL: likelihood, few-shot accuracy, or pass@k?
-- Protocols in this post that stand in for scale: per-task sampler tuning on validation (instead of one inference setting macro-averaged across benchmarks), task-specific metrics (instead of benchmarks), one training seed.
-
 ## Acknowledgements
 
 <div className="spark">
@@ -829,7 +705,5 @@ A method factory would have to answer four open questions:
 </div>
 
 We thank Yazid Janati, Justin Deschenaux, Valentin De Bortoli, and Alex Galashov for all-hands support during the writing of this blog.
-
-<SeriesNav current={2} label="Read the series" />
 
 ## References

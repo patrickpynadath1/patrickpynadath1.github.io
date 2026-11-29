@@ -144,7 +144,7 @@ function HybridClocksInner() {
   const tip = useTip();
   return (
     <Frame
-      kicker="Figure P · the hybrids' clocks"
+      kicker="Figure · the hybrids' clocks"
       title="Where do the hybrids' learned clocks put the continuous view?"
       subtitle="Blue: the continuous model alone. Purple: the same continuous method inside a masked hybrid (lighter) or a uniform hybrid (darker). Dashed: no SC. Solid: SC. In every hybrid the clock warps only the continuous view; the discrete view runs on u itself."
       controls={<>

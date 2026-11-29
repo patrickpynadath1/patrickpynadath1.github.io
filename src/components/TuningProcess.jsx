@@ -35,10 +35,10 @@ function TuningInner() {
   const cur = STEPS.find((s) => s.id === hover) || WALL;
   return (
     <Frame
-      kicker="Figure T · sampler tuning"
+      kicker="Figure · sampler tuning"
       title="How each checkpoint's sampler is chosen"
       subtitle="The same funnel for every model, at a fixed budget of 128 network calls. Hover a step for what it does."
-      note="Pure continuous models get two extra samplers (random anchoring), hence 8–10. Exact settings: candi configs/sweep/rerun_protocol.yaml, configs/inference/inference_policies/, experiments/rerun/evaluation/."
+      note="Pure continuous models get two extra samplers (random anchoring), hence 8–10. Sweep and policy templates live under sddc configs/sweep/ and configs/inference/inference_policies/."
     >
       <svg viewBox={`0 0 ${W} 160`} style={{ width: "100%", height: "auto", display: "block", fontFamily: FONT }} onMouseLeave={() => setHover("search")}>
         <defs>{arrowHead("tpa", P.dim2)}{arrowHead("tpt", tColor)}</defs>

@@ -1,24 +1,23 @@
 ---
-title: "SDDC, Part 1: Some DLM Design Choices"
-description: "Most design choices in a diffusion language model are separate parts that can be swapped across recipes. A codebase that does this, an interactive map of the parts, and small worked examples of the interactions it lets us measure."
+title: "Some DLM Design Choices"
+description: "Most design choices in a diffusion language model are separate parts that can be swapped across recipes. We introduce SDDC, a modular codebase for DLM recipes, along with an interactive map of the design space."
 pubDate: 2026-10-28T12:00:00.000Z
 author: "Patrick Pynadath, Ruqi Zhang"
 tags: ["diffusion", "language models"]
-wip: true
+wip: false
 draft: false
 comments: true
 sparknotes: true
 ---
 
 import DesignMap from "../../components/DesignMap.astro"
-import SeriesNav from "../../components/SeriesNav.astro"
 import MapText from "../../components/MapText.astro"
 import HackableComparison from "../../components/HackableComparison.astro"
 
 {/* The figure lives in public/figures/design-map/index.html (built from the artifact by build_embed.py). */}
 
 
-# SDDC, Part 1: Some DLM Design Choices
+# Some DLM Design Choices
 
 <a href="https://github.com/patrickpynadath1/sddc" target="_blank" rel="noopener" aria-label="SDDC code on GitHub" style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "7px 16px", margin: "4px 0 18px", borderRadius: 999, background: "var(--fg)", color: "var(--bg)", fontWeight: 600, fontSize: 15, textDecoration: "none" }}><svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>Code on GitHub</a>
 
@@ -26,12 +25,10 @@ Patrick Pynadath<sup>1</sup>, Ruqi Zhang<sup>1</sup>
 
 <sup>1</sup> Purdue Department of Computer Science
 
-<SeriesNav current={1} />
-
 <div className="tldr">
 <span className="tldr-tag" aria-label="TL;DR">TL;DR</span>
 
-Many techniques in diffusion language models, like self conditioning and block diffusion, started in one family and spread to others. But **a borrowed technique does not always work the same way, or for the same reason.** SDDC is a codebase that makes **each part of a recipe swappable**, so we can move one part and *hold everything else fixed*. As a first example: self conditioning seems to change **how sensitive methods are to sampler tuning**.
+Many techniques in diffusion language models, like self conditioning and block diffusion, started in one family and spread to others. But **a borrowed technique does not always work the same way, or for the same reason.** SDDC is a modular codebase that makes **each part of a recipe swappable**, so you can change one component and *hold everything else fixed*—from the corruption process and noise schedule to the sampler.
 
 </div>
 
@@ -58,25 +55,25 @@ To answer questions like this, we introduce **SDDC**: **S**ome **D**LM **D**esig
 2. ***Denoising Task***: How do we learn to traverse this information path? 
 3. ***Inference Settings***: How do we actually use both the learned model and information path to generate samples? 
 
-Outside of these questions, we define recipe modifiers as components that require changes across all three facets. In this blog, we briefly describe the core design philosophy of this design approach, and why we believe this is a useful approach for studying DLMs. 
+Outside of these questions, we define recipe modifiers as components that require changes across all three facets. In this blog, we briefly describe the core design philosophy of SDDC, and why we believe this is a useful approach for studying DLMs.
 
-## Scope: What is this Codebase?
+## Scope: What Is This Codebase?
 
 <div className="spark">
 
-- SDDC covers a narrow slice of diffusion language models on purpose.
+- SDDC covers a focused slice of diffusion language models on purpose.
 - Every method has factorized representations, a fixed tokenizer and simulation-free training.
-- The excluded directions are left out only for lack of time.
+- These boundaries keep the core abstractions clean and comparable; each excluded direction is a natural extension.
 
 </div>
 
-The codebase captures a narrow slice of the DLM landscape. Every method in it has three properties:
+The codebase captures a focused slice of the DLM landscape. Every method in it has three properties:
 
 1. It works with **factorized** representations.
 2. It does not alter the **tokenization** process.
 3. Its training loop is **simulation free**, except for the extra pass needed for self conditioning.
 
-Below we explain what each constraint means and which works it excludes. They are excluded for no reason other than time. Each excluded direction is important for DLM research, and leaving it out is a current flaw of the codebase.
+Below we explain what each boundary means and which works sit outside it. These constraints keep the core abstractions clean and comparable; each excluded direction is important in its own right and a natural extension of the codebase.
 
 ### Factorized Representations
 
@@ -116,16 +113,16 @@ It rules out methods that learn their own segmentation or work on dynamic patche
 
 Training never runs the model's own sampler. Each training example is built in closed form: sample a time, corrupt the clean sequence with the forward process, and ask the model to undo it. The one exception is self conditioning, which runs one extra forward pass to produce the feedback it trains on.
 
-This rules out distillation, consistency, and flow map methods that train on the model's own trajectories [@roos2026categoricalflowmaps; @lee2026onesteplanguagemodelingcontinuous], as well as RL-style fine-tuning. These methods are central to fast sampling. They are also expensive to train, and their results depend on the base model they start from, which makes them hard to compare at this scale.
+This rules out distillation, consistency, and flow map methods that train on the model's own trajectories [@roos2026categoricalflowmaps; @lee2026onesteplanguagemodelingcontinuous], as well as RL-style fine-tuning. These methods are central to fast sampling, but require a trajectory-based training loop rather than closed-form forward corruption.
 
 <div className="takeaway">
 <span className="takeaway-label">Takeaway</span>
 
-SDDC covers a narrow slice of DLMs on purpose: noise is applied to factorized representations, the tokenizer is fixed before diffusion starts, and training is simulation free, with self conditioning as the one exception.
+SDDC covers a focused slice of DLMs on purpose: noise is applied to factorized representations, the tokenizer is fixed before diffusion starts, and training is simulation free, with self conditioning as the one exception.
 
 </div>
 
-## The design space
+## The Design Space
 
 <div className="spark">
 
@@ -160,7 +157,7 @@ Within our framework, representation means the space the noise lives in. In the 
 
 
 
-- SDDC has two representations: `one_hot`, where each token is a vector of length $V$, and `embedding`, a lookup into a table $E$.
+- SDDC implements factorized representations under `core/representations/`: `tokens`, `one_hot` (vectors of length $V$), `embedding` (a lookup into a table $E$, plus a `centered_embedding` variant), and `simplex_state`.
 - Both expose the same three operations: `encode` turns tokens into states, `posterior_mean` turns predicted token probabilities into an expected clean state ($pE$), and `decode` turns a state back into tokens. Because of this shared interface, one-hot and embedding Gaussian diffusion run through the same training code and the same samplers.
 - Some noise schedules only make sense for one geometry: the rank-calibrated schedules need one-hot vectors, and the sphere-rank schedule needs unit-norm embeddings. These requirements are checked when a recipe is built.
 - Contextual or compressed encoders would need more than a new `encode` and `decode`: prompts and the posterior mean would have to be redefined, which is why they sit outside the current scope.
@@ -196,7 +193,7 @@ Each token is mapped to a vector of dimension $|V|$ where every coordinate is ze
 
 <MapText name="rep.embed">
 
-Each word is a learned point in a vector space (two dimensions shown). Highlighted points are the five tokens. As we are focused on factorized representations within the context of this blog series, these embedding vectors are obtained from the initial embedding table used by the model as opposed to some encoder network. 
+Each word is a learned point in a vector space (two dimensions shown). Highlighted points are the five tokens. As we focus on factorized representations within SDDC, these embedding vectors are obtained from the initial embedding table used by the model as opposed to some encoder network.
 
 
 
@@ -212,10 +209,10 @@ Each word is a learned point in a vector space (two dimensions shown). Highlight
 
 <MapText name="about.corr">
 
-How we decide to remove information from the clean sequence, and consequently create information during inference. This is one of the more consequential decisions in terms of the overall DLM recipe: many continuous methods share some form of self conditioning and an adaptive noise schedule akin to [@dieleman2022continuous]. If we chose to work with discrete corruption, some components of the network -- such as time conditioning -- would no longer be necessary. 
+How we decide to remove information from the clean sequence, and consequently create information during inference. This is one of the more consequential decisions in terms of the overall DLM recipe: many continuous methods share some form of self conditioning and an adaptive noise schedule akin to [@dieleman2022continuous]. If we chose to work with discrete corruption, some components of the network—such as time conditioning—would no longer be necessary.
 
 
-- The codebase has six corruption processes: absorbing (masking), uniform, uniform with a posterior reverse step, Gaussian, spherical, and Dirichlet (simplex).
+- The codebase implements absorbing (masking), uniform, uniform with a posterior reverse step, GIDD, Gaussian, Dirichlet (simplex), spherical, von Mises-Fisher (vMF), and blurring corruption processes under `core/processes/`.
 - A process only owns the math of corrupting and un-corrupting. It never calls the network; the sampler decides when each step happens.
 - A hybrid is not a new process. Any set of views (masked, uniform, Gaussian, simplex, spherical) can run side by side, each with its own schedule and clock, and their embeddings feed one transformer. The views share the clean tokens and nothing else.
 - Discrete and continuous corruption are closer than they look: uniform discrete diffusion is what you get by taking the argmax of Gaussian diffusion on one-hot vectors [@sahooDiffusionDuality2025], and sticky jump diffusions describe discrete, continuous and hybrid processes in one framework [@jutrasdube2026sticky].
@@ -249,7 +246,7 @@ Uniform: each token is independently replaced by a random word (red). Ideally, t
 
 <MapText name="corr.gaussian-onehot">
 
-Gaussian on one-hot vectors: noise is added to every entry. As t grows the true word’s bar sinks into the noise. As discussed in [@pynadath2025candihybriddiscretecontinuousdiffusion], [@lee2026onesteplanguagemodelingcontinuous], this results in poor scaling of discrete identity corruption, which makes the learning problem challenging. 
+Gaussian on one-hot vectors: noise is added to every entry. As t grows the true word’s bar sinks into the noise. As discussed in [@pynadath2025candihybriddiscretecontinuousdiffusion; @lee2026onesteplanguagemodelingcontinuous], this results in poor scaling of discrete identity corruption, which makes the learning problem challenging.
 
 
 
@@ -409,7 +406,7 @@ Self conditioning on the expected embedding: the previous pass’s probabilities
 - A second option re-runs the two passes fresh at every step, at twice the cost.
 - It works with every method that predicts a clean-token posterior. Plug-in and score methods (UDLM, DUO, SEDD) cannot use it, and neither can the adaptive ODE solver.
 - Self conditioning was introduced in Analog Bits [@chen2022analog]. Proposed explanations include fixed-point refinement [@yooSelfconditionedFlowMap2026a] and making tokens identifiable under heavy noise [@davis2026design]. It can also push models toward repetition [@zhang2026ace].
-- Self conditioning sits here as a network input, but it also changes the effective information path. [Part 2](/blog/diffusion-lm-design-choices-self-conditioning/#ideas-from-coding-theory) reads it as a soft message passed between steps.
+- Self conditioning sits here as a network input, but it also changes the effective information path. [Beyond Discrete vs. Continuous](/blog/beyond-discrete-vs-continuous/#ideas-from-coding-theory) reads it as a soft message passed between steps.
 
 </MapText>
 
@@ -678,7 +675,7 @@ For score-ratio outputs it is score entropy (SEDD).
 
 <MapText name="about.tsamp">
 
-Which times t each training batch uses. It is worth explaining why the training time sampler is distinct from the noise schedule, as these are often grouped together. We treat these separately as they serve distinct purposes: the noise schedule defines the physical noise level at each time. In other words, the noise schedule defines what a time value $t$ means towards the actual denoising task difficulty. The training time sampler decides how to allocate budget across different denoising tasks -- for example, we may want to investigate what happens if we allocate more training towards the middle of the noise schedule. If we link the noising process and training time sampler, then this would require changing what noise level a value of $t$ corresponds to. Decoupling the two allows us to keep the same interpretation of $t$ while altering the allocation of training budget. A principal goal of this codebase is to maximize the flexibility for DLM recipes. As decoupling the training time sampler from the noise schedule increases the number of design choices, we opt towards separating the two. 
+Which times t each training batch uses. It is worth explaining why the training time sampler is distinct from the noise schedule, as these are often grouped together. We treat these separately as they serve distinct purposes: the noise schedule defines the physical noise level at each time. In other words, the noise schedule defines what a time value $t$ means towards the actual denoising task difficulty. The training time sampler decides how to allocate budget across different denoising tasks—for example, we may want to investigate what happens if we allocate more training towards the middle of the noise schedule. If we link the noising process and training time sampler, then this would require changing what noise level a value of $t$ corresponds to. Decoupling the two allows us to keep the same interpretation of $t$ while altering the allocation of training budget. A principal goal of this codebase is to maximize the flexibility for DLM recipes. As decoupling the training time sampler from the noise schedule increases the number of design choices, we opt towards separating the two. 
 
 - Options: stratified uniform times (the default, spread evenly across GPUs and gradient-accumulation steps), D3PM's discrete steps, RePlaid's split between reconstruction and diffusion examples, and a learned importance density for the RePlaid hybrid.
 - Changing which times are trained does not change the inference grid, and it does not reweight the loss unless the recipe does so explicitly.
@@ -1186,28 +1183,24 @@ Each recipe is a named config in the codebase (`+experiment=&lt;name&gt;`). Pres
 
 Switch to "Paper recipes" at the top to see how published methods fill in the map. Boxes that change across a family of recipes are highlighted. Many well-known methods differ in only one or two boxes, which is what makes it tempting to swap parts between them.
 
-## Why modular? (And some Teasers)
+## Why Modular?
 
 <div className="spark">
 
-- Modularity exposes interactions that are otherwise hard to see.
-- Example: without self conditioning, tuning the sampler gives large gains and can flip the ranking between methods.
-- With self conditioning, the gain from tuning is much smaller, for every recipe tested on Sudoku and text8.
+- Modularity exposes component interactions that are hard to isolate in separate codebases.
+- Example: ablating self conditioning across 14 recipes with tuned samplers shows that masked and uniform diffusion flip by task structure, and self conditioning helps the mismatched family most.
 - Modularity also makes new recipes cheap: most of the work is wiring existing parts together in a config file.
 
 </div>
-The modular approach of this codebase is motivated by two core reasons: first, a modular set up makes it easier to design experiments that tease out otherwise subtle interactions that different components can have on downstream performance. As an example, we take each recipe (masked, uniform, the pure continuous methods, and their hybrids) and tune its sampler over the same set of sampler families, once for a model trained without self conditioning and once for a model trained with it. We notice that how much tuning matters is contingent on whether self conditioning is used: without self conditioning, tuning the sampler gives a large gain over the untuned native sampler, and it can even flip the ranking between methods. With self conditioning, the gain from tuning is much smaller, and this holds for every recipe we test on both Sudoku and text8. This seems to support two conclusions: 
-1. Without self conditioning, a method's untuned score can say more about its default sampler than about the method itself. 
-2. Self conditioning seems to change how sensitive methods are to sampler tuning. This is a change in how much the sampler matters rather than a guaranteed gain in performance. 
 
-This is a fairly nuanced finding, and it would have been hard to find without being able to plug and play different components across recipes, especially for inference settings. 
+The modular approach of SDDC is motivated by two core reasons. First, a modular setup makes it straightforward to run controlled ablations that isolate subtle interactions across components. For example, in our companion study [Beyond Discrete vs. Continuous: Input Reliability in Diffusion Language Models](/blog/beyond-discrete-vs-continuous/), we hold the architecture and training fixed while swapping the corruption process, self conditioning, and samplers across 14 recipes. Tuning the same set of samplers for every checkpoint reveals that untuned defaults can flip method rankings, that masked and uniform diffusion behave like opposites depending on task structure, and that self conditioning helps most where the corruption mismatches the task. Findings like these are hard to uncover without being able to plug and play components—especially inference policies—across every recipe.
 
-Second, it makes it quite easy to produce new recipes from existing components. Most of the work is re-using the existing components and wiring everything together through a config file, instead of designing each recipe from scratch.
+Second, modularity makes it easy to produce new recipes from existing components. Most of the work is reusing existing parts and wiring them together through a config file instead of building each recipe from scratch.
 
 <div className="takeaway">
 <span className="takeaway-label">Takeaway</span>
 
-Being able to swap one part and hold the rest fixed is what makes findings like this possible to see. It is also what makes new recipes cheap to build -- most of the work is wiring existing parts together through a config file.
+Being able to swap one part and hold the rest fixed is what makes controlled comparisons possible. It also makes new recipes cheap to build—most of the work is wiring existing parts together through a config file.
 
 </div>
 
@@ -1233,18 +1226,7 @@ SDDC departs from Hackable Diffusion in three places, each driven by its focus o
 - **Representation as its own part.** In Hackable Diffusion, mapping tokens into vectors happens inside the network. SDDC pulls it out into a representation with three operations (`encode`, `posterior_mean`, `decode`). That boundary is what lets one-hot and embedding Gaussian diffusion share one algorithm and one set of samplers, and it is where most continuous language-model recipes actually differ.
 - **Recipes as configurations.** Hackable Diffusion composes Python objects directly. SDDC assembles the same kind of pieces from Hydra configs, ships published methods as named recipes, and checks at build time that the chosen parts fit together. The goal is to run many controlled comparisons, where changing one part should be a one-line override.
 
-## Next in this series
-
-<div className="spark">
-
-- Part 2 uses the framework to study self conditioning across recipes.
-
-</div>
-
-Part 2, [Self Conditioning Across Recipes](/blog/diffusion-lm-design-choices-self-conditioning/), uses the breadth of the framework on one question. It swaps one part at a time to show how self conditioning interacts with the corruption process, the sampler and the noise schedule.
-
-
-## Future directions
+## Future Directions
 
 <div className="spark">
 
@@ -1252,9 +1234,9 @@ Part 2, [Self Conditioning Across Recipes](/blog/diffusion-lm-design-choices-sel
 
 </div>
 
-This project will keep changing as we find new questions to ask. The codebase also covers a narrow slice of current DLM research (see [the scope](#scope-what-is-this-codebase)). These are the directions where we would most welcome contributions.
+This project will keep evolving as new questions come up. These are the directions where we would most welcome contributions.
 
-### Sampler distillation
+### Sampler Distillation
 
 <div className="spark">
 
@@ -1262,19 +1244,19 @@ This project will keep changing as we find new questions to ask. The codebase al
 
 </div>
 
-Distillation, consistency and flow map methods [@roos2026categoricalflowmaps; @lee2026onesteplanguagemodelingcontinuous] are among the most active areas of DLM research, and the codebase leaves them out because they train on the model's own trajectories. SDDC treats many recipes as settings of one skeleton. A shared framework of the same kind for distillation methods would make them far easier to compare.
+Distillation, consistency and flow map methods [@roos2026categoricalflowmaps; @lee2026onesteplanguagemodelingcontinuous] are among the most active areas of DLM research, and sit outside SDDC's current scope because they train on the model's own trajectories. SDDC treats many recipes as settings of one skeleton; a shared framework of the same kind for distillation methods would make them far easier to compare.
 
-### Insertion and deletion
+### Insertion and Deletion
 
 <div className="spark">
 
-- Insertion and deletion exist, including a FlexMDM-style recipe, but are basic; how they interact with the rest of a recipe is unexplored.
+- Insertion and deletion exist, including a FlexMDM-style recipe, and remain an active area to expand and tune.
 
 </div>
 
-The codebase can insert and delete tokens, including a FlexMDM-style recipe [@kim2026any], but the implementation is basic. Much remains to explore: how these modifiers interact with the rest of a recipe, and how to make them work well rather than merely work.
+The codebase supports token insertion and deletion, including a FlexMDM-style recipe [@kim2026any], though the implementation is still early-stage. Exploring how these modifiers interact with other corruption families and tuning them for strong performance remains open.
 
-### Latent diffusion and other representations
+### Latent Diffusion and Other Representations
 
 <div className="spark">
 
@@ -1282,9 +1264,7 @@ The codebase can insert and delete tokens, including a FlexMDM-style recipe [@ki
 
 </div>
 
-Latent diffusion for language has made real progress [@lovelace2023latent; @meshchaninov2026cosmoscompressedsmoothlatent; @shen2026codar]. Bringing compressed and contextual latent spaces into the same framework, along with representations that split tokens into smaller units, such as CoBit's bitstreams [@batzolis2026towards], would show which of the results here depend on per-token representations.
-
-These are only a few directions, and we are sure we are missing others.
+Latent diffusion for language has made real progress [@lovelace2023latent; @meshchaninov2026cosmoscompressedsmoothlatent; @shen2026codar]. Bringing compressed and contextual latent spaces into the same framework, along with representations that split tokens into smaller units, such as CoBit's bitstreams [@batzolis2026towards], would show which results depend on per-token representations.
 
 ## Acknowledgements
 
@@ -1295,7 +1275,5 @@ These are only a few directions, and we are sure we are missing others.
 </div>
 
 We thank Yazid Janati, Justin Deschenaux, Valentin De Bortoli, and Alex Galashov for all-hands support during the writing of this blog.
-
-<SeriesNav current={1} label="Read the series" />
 
 ## References

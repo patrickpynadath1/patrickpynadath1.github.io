@@ -10,16 +10,16 @@ import { Frame, Pills, FONT, rgba } from "./SelfCondDepth.jsx";
 
 const LINE = [
   { id: "question", title: "Question", code: null,
-    gen: ["what do we want", "to learn?"], post: ["is SC just depth?", "which sampler?"],
+    gen: ["what do we want", "to learn?"], post: ["SC & hybrids", "across 14 recipes"],
     info: "An experiment starts from a comparison, not a grid. It fixes what varies (recipes, tasks, seeds) and what is held constant (budgets, data, evaluation)." },
   { id: "sweep", title: "Sweep config", code: "configs/sweep/",
-    gen: ["recipes × tasks", "× seeds"], post: ["methods × tasks ×", "{none, SC, 16L}"],
+    gen: ["recipes × tasks", "× seeds"], post: ["14 recipes × 3 tasks", "× {no SC, SC}"],
     info: "Lists every combination we want to compare. Each combination of recipe, task and training seed becomes one experiment. Switching a method means switching a full recipe, not one setting." },
   { id: "prepare", title: "Prepare", code: "sweeps.prepare",
     gen: ["fix every", "config"], post: ["steps from", "128 NFE budget"],
     info: "Turns each combination into a complete, fixed config and sets each sampler's step count from the budget of 128 network calls. It never starts training." },
   { id: "driver", title: "Run", code: "nested_tuning",
-    gen: ["runs experiments", "in parallel"], post: ["115 experiments", "for this post"],
+    gen: ["runs experiments", "in parallel"], post: ["84 models", "for this post"],
     info: "Runs several experiments at once. Each training and evaluation job gets its own GPU." },
   { id: "results", title: "Results", code: "per experiment",
     gen: ["can resume,", "can be checked"], post: ["packaged as", "one archive"],
@@ -51,7 +51,8 @@ const SAMPLERS_POST = [
   { label: "renoise greedy", trials: 2 },
   { label: "EB greedy", trials: 16 },
   { label: "EB churn", trials: 24 },
-  { label: "\u03a8", trials: 24 },
+  { label: "\u03a8\u00b7c", trials: 24 },
+  { label: "\u03a8\u00b7t", trials: 24 },
 ];
 
 function Box({ x, y, w, h, title, sub, code, color, active, onEnter, dim }) {
@@ -91,7 +92,7 @@ function PipelineInner() {
   const detail = LINE.find((b) => b.id === hover)?.info || CASE[hover]?.info;
   const detailTitle = LINE.find((b) => b.id === hover)?.title || CASE[hover]?.title;
 
-  const innerTop = cy0 + 74, rowH = post ? 26 : 40;
+  const innerTop = cy0 + 74, rowH = post ? 23 : 40;
   const innerX = 206, innerW = 234;
 
   return (
@@ -101,7 +102,7 @@ function PipelineInner() {
       subtitle="How an experiment moves through the codebase. The bottom panel opens up one experiment. Hover any part for what it does."
       controls={<Pills value={mode} onChange={setMode} options={[{ id: "gen", label: "The pipeline" }, { id: "post", label: "This post's run" }]} />}
       note={post
-        ? "This post uses a small slice of the pipeline: one training run per experiment (no training search), seven samplers tuned on validation (two more for pure continuous models), 128 NFE, one training seed. It is a demonstration, not a full study."
+        ? "This post uses a small slice of the pipeline: one training run per experiment (no training search), eight samplers tuned on validation (two more for pure continuous models), 128 NFE, one training seed."
         : "Each experiment is one recipe × task × training seed. All selection happens on validation."}
     >
       <svg viewBox="0 0 720 482" style={{ width: "100%", height: "auto", display: "block", fontFamily: FONT }}>

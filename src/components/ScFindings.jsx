@@ -223,9 +223,14 @@ function SamplersInner({ initTask = "text8" }) {
     return { label: SNAME[p], marks: [{ v: va, shape: "ring", color: P.dim2, tip: tp(a, va, "") }, { v: vb, shape: "dot", color: P.good, tip: tp(b, vb, " + SC") }],
       link: [0, 1], ...deltaNote(t, va != null && vb != null ? vb - va : null) };
   });
+  const sub = t === "sudoku"
+    ? "Each sampler's best setting for one discrete model, without and with SC. On Sudoku, SC lowers masked diffusion's entropy-bounded samplers while raising most others."
+    : t === "text8"
+      ? "Each sampler's best setting for one discrete model, without and with SC. On text8, the renoising samplers collapse with SC while most others improve."
+      : "Each sampler's best setting for one discrete model, without and with SC.";
   return (
     <Frame kicker="Figure · SC and each sampler" title="Which samplers does SC help, and which does it break?"
-      subtitle="Each sampler's best setting for one discrete model, without and with SC. For masked text8, the renoising samplers fall apart with SC while the rest hold up."
+      subtitle={sub}
       controls={<>{taskPills}<Pills value={d} onChange={setD} options={DISC} /></>}
       note={`Stage-2 validation ${METRIC[t]} (256 prompts, 128 NFE) of each sampler's tuned setting, higher is better. ${noiseText(t)}`}>
       <div ref={tip.box} style={{ position: "relative" }}>

@@ -12,10 +12,10 @@ const STUDIES = [
     vary: ["SC on / off", "hybrids: {masked, uniform} × each continuous view"],
     fixed: ["same continuous views as above", "CDCD schedule"],
     href: "#hybrids-carry-graded-evidence-but-the-schedule-fixes-it", where: "Results" },
-  { q: "Does SC change which sampler works best?",
+  { q: "How does SC interact with samplers and commitment?",
     vary: ["8 samplers per model (10 for pure continuous)", "SC on / off"],
     fixed: ["same checkpoints, prompts, seeds", "same tuning budget"],
-    href: "#other-effects-of-self-conditioning", where: "Results" },
+    href: "#crossing-the-commitment-axis", where: "Results" },
 ];
 
 function List({ label, items, color }) {
