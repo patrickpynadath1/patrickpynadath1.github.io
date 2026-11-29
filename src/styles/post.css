@@ -125,13 +125,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .prose .wide-block { max-width: none; margin: 36px calc(-1 * (var(--margin-lane) + var(--gap-lane))) 36px 0; }
 .prose .wide-block > * { width: 100%; }
 
-/* Posts built around a full-width interactive figure: widen the whole reading column to the
-   figure's width, so text and figure line up instead of the figure sticking out. */
+/* Embedded interactive figure frames (kept aligned to the standard reading column). */
 .prose .fig-bleed { max-width: none; margin: 28px 0 36px; }
 .prose .fig-frame { display: block; width: 100%; border: 0; background: transparent; color-scheme: normal; }
-@media (min-width: 1301px) {
-  .post-grid:has(.fig-bleed) { --col: min(1100px, calc(100vw - 380px)); }
-}
 
 /* Citations (rehype-citation). */
 .prose span[id^="citation--"] { white-space: nowrap; color: var(--muted); font-size: .92em; }
