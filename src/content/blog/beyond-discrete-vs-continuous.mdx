@@ -439,7 +439,7 @@ The explorer below holds every recipe we trained: masked and uniform diffusion, 
 
 3. Self conditioning helps the mismatched family: uniform on Sudoku, masked on text8.
 4. On Sudoku, masked diffusion loses through its peeling sampler.
-5. Uniform and the continuous methods gain from self conditioning; masked is the exception.
+5. Continuous methods gain broadly from self conditioning across Sudoku and text8, while masked and uniform each gain where mismatched.
 6. What does not fit: simplex diffusion on TinyStories.
 
 **Crossing the commitment axis**
@@ -531,18 +531,19 @@ The figure breaks masked diffusion's Sudoku results down by sampler. The entropy
 
 <DiscreteSamplers client:visible initTask="sudoku" />
 
-#### Uniform and the Continuous Methods Gain From Self Conditioning; Masked Is the Exception
+#### Continuous Methods Gain Broadly From Self Conditioning; Discrete Families Gain Where Mismatched
 
 <div className="spark">
 
-- Self conditioning raises uniform diffusion and the continuous methods on nearly every task, most clearly on Sudoku and text8.
-- Masked diffusion is the exception on Sudoku, and simplex diffusion is the outlier on TinyStories.
+- All four continuous methods gain clearly from self conditioning on both Sudoku and text8 (and three of four on TinyStories).
+- Uniform and masked each gain on the task where their channel is mismatched—uniform on Sudoku, masked on text8—while staying flat or dipping slightly where they already lead.
+- Simplex diffusion on TinyStories is the main outlier.
 
 </div>
 
-By its response to self conditioning, uniform diffusion groups with the continuous methods, not with masked diffusion. None of these recipes tells the model exactly which positions to trust. For uniform diffusion, self conditioning adds the graded reliability its state lacks. For the continuous methods, it makes the graded reliability they already have follow the model's belief instead of only the noise. Masked diffusion already has exact reliability.
+Putting all six pure recipes side by side clarifies how each part of the reliability axis responds to self conditioning. The four continuous methods gain on both Sudoku (`+20.5` to `+47.8 pts`) and text8 (`+0.63` to `+2.60` words): self conditioning lets their graded reliability follow the model's belief instead of only the noise. By contrast, the two discrete endpoints—uniform and masked—each gain where their channel is the bad match and barely gain (or dip) where they already excel: uniform gains strongly on Sudoku (`+16.8 pts`) alongside the continuous methods while staying roughly flat on text8 (`+0.28`, already near held-out real text), whereas masked gains on text8 (`+1.30` words) alongside the continuous methods while dropping slightly on Sudoku (`-3.7 pts`, [see above](#why-masked-loses-on-sudoku-with-self-conditioning)).
 
-The figure shows each recipe's change with self conditioning. Uniform diffusion and the continuous methods gain on nearly every task, most clearly on Sudoku and text8, while masked diffusion is the only recipe whose best score falls on Sudoku ([see above](#why-masked-loses-on-sudoku-with-self-conditioning)). The main outlier is simplex diffusion on TinyStories, which we turn to next.
+The figure shows each recipe's change with self conditioning across all three tasks. The main outlier is simplex diffusion on TinyStories, which we turn to next.
 
 <SCResponse client:visible kicker="Figure · response to self conditioning" />
 

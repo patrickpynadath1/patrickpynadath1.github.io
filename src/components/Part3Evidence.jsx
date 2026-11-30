@@ -34,22 +34,30 @@ const CLAB = { gaussian: "Gaussian", spherical: "Spherical", vmf: "vMF", simplex
 
 // ─── Figure 3: masked vs uniform, without and with SC ─────────────────────────
 function DumbbellRow({ task, label, color, a, b, lo, hi, w }) {
-  const x0 = 96, x1 = w - 70;
+  const x0 = 66, x1 = w - 216;
   const X = (v) => x0 + ((v - lo) / (hi - lo)) * (x1 - x0);
+  const dd = b - a, big = Math.abs(dd) > NOISE(task);
+  const dCol = big ? (dd >= 0 ? P.good : P.bad) : P.muted;
   return (
     <g>
-      <text x={0} y={4} fontSize={12} fill={P.muted}>{label}</text>
-      <line x1={X(a)} y1={0} x2={X(b)} y2={0} stroke={color} strokeWidth={2} opacity={0.5} />
-      <circle cx={X(a)} cy={0} r={5.5} fill={P.inset} stroke={color} strokeWidth={2} />
-      <circle cx={X(b)} cy={0} r={5.5} fill={color} />
-      <text x={x1 + 12} y={4} fontSize={11} fill={P.text} fontFamily={FONT}>{fmtD(task, b - a)}</text>
+      <text x={0} y={4} fontSize={12.5} fontWeight={600} fill={color}>{label}</text>
+      <line x1={x0} y1={0} x2={x1} y2={0} stroke={P.grid} strokeWidth={1} />
+      <line x1={X(a)} y1={0} x2={X(b)} y2={0} stroke={color} strokeWidth={2.5} opacity={0.65} />
+      <circle cx={X(a)} cy={0} r={5.5} fill={P.inset} stroke={color} strokeWidth={2}>
+        <title>{`${label} without SC: ${fmt(task, a)}`}</title>
+      </circle>
+      <circle cx={X(b)} cy={0} r={5.5} fill={color}>
+        <title>{`${label} with SC: ${fmt(task, b)}`}</title>
+      </circle>
+      <text x={x1 + 14} y={4} fontSize={11} fill={P.muted} fontFamily={FONT}>{`${fmt(task, a)} → ${fmt(task, b)}`}</text>
+      <text x={w} y={4} fontSize={11.5} fontWeight={big ? 600 : 400} fill={dCol} fontFamily={FONT} textAnchor="end">{fmtD(task, dd)}</text>
     </g>
   );
 }
 
 function MaskedUniformInner({ kicker = "Figure 4" }) {
   const [kind, setKind] = useState("best");
-  const W = 520;
+  const W = 580;
   return (
     <Frame
       kicker={kicker}
@@ -59,7 +67,7 @@ function MaskedUniformInner({ kicker = "Figure 4" }) {
         { id: "best", label: "Best tuned sampler" },
         { id: "base", label: "Untuned native sampler" },
       ]} />}
-      note={<>One training seed per model. One-seed noise levels: about 3 points on Sudoku, 0.5 words on text8 and 0.045 MAUVE on TinyStories.</>}
+      note={<>One training seed per model. Deltas are colored past the one-seed noise floor: about 3 points on Sudoku, 0.5 words on text8 and 0.045 MAUVE on TinyStories.</>}
     >
       {TASKS.map((t) => {
         const rows = [
@@ -72,7 +80,7 @@ function MaskedUniformInner({ kicker = "Figure 4" }) {
         return (
           <div key={t.id} style={{ margin: "10px 0 6px" }}>
             <div style={{ fontSize: 13, fontWeight: 600, color: P.text }}>{t.label} <span style={{ fontWeight: 400, color: P.dim2, fontSize: 12 }}>· {t.unit}</span></div>
-            <svg viewBox={`0 -10 ${W} 56`} width="100%" style={{ display: "block", fontFamily: SANS, maxWidth: 620 }}>
+            <svg viewBox={`0 -10 ${W} 56`} width="100%" style={{ display: "block", fontFamily: SANS, maxWidth: 660 }}>
               {rows.map((r, i) => (
                 <g key={r.id} transform={`translate(0, ${i * 26})`}>
                   <DumbbellRow task={t.id} label={r.label} color={r.color} a={r.a} b={r.b} lo={lo} hi={hi} w={W} />
@@ -100,8 +108,8 @@ function SCResponseInner({ kicker = "Figure 5" }) {
   return (
     <Frame
       kicker={kicker}
-      title="Self conditioning raises the best score of uniform and the continuous methods; masked is the exception"
-      subtitle="Each cell is the change in a recipe's best tuned score when self conditioning is added, on that task. Green: higher with self conditioning. Red: lower. A pale cell means the change is within the one-seed noise level."
+      title="Continuous methods gain broadly from self conditioning; masked and uniform gain where mismatched"
+      subtitle="Each cell is the change in a recipe's best tuned score when self conditioning is added, on that task (hover for no-SC → SC scores). Green: higher with self conditioning. Red: lower. A pale cell means the change is within the one-seed noise level."
       note={<>Best tuned sampler, one training seed per model. Noise levels: 3 points on Sudoku, 0.5 words on text8, 0.045 MAUVE on TinyStories.</>}
     >
       <div style={{ overflowX: "auto" }}>
@@ -121,7 +129,7 @@ function SCResponseInner({ kicker = "Figure 5" }) {
                   const dd = b - a, big = Math.abs(dd) > NOISE(t.id);
                   const col = dd >= 0 ? P.good : P.bad;
                   return (
-                    <td key={t.id} style={{ padding: "8px 3px", textAlign: "center", background: rgba(col, big ? 0.2 : 0.07) }}>
+                    <td key={t.id} title={`${r.label} on ${t.label}: ${fmt(t.id, a)} → ${fmt(t.id, b)}`} style={{ padding: "8px 3px", textAlign: "center", background: rgba(col, big ? 0.2 : 0.07) }}>
                       <span style={{ fontFamily: FONT, fontSize: 12.5, color: big ? col : P.muted, fontWeight: big ? 600 : 400 }}>{fmtD(t.id, dd)}</span>
                     </td>
                   );

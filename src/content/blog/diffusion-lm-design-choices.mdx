@@ -14,6 +14,7 @@ import DesignMap from "../../components/DesignMap.astro"
 import MapText from "../../components/MapText.astro"
 import HackableComparison from "../../components/HackableComparison.astro"
 import RecipeSlotMachine from "../../components/RecipeSlotMachine.jsx"
+import { MaskedUniformSC } from "../../components/Part3Evidence.jsx"
 import CitationBox from "../../components/CitationBox.astro"
 
 {/* The figure lives in public/figures/design-map/index.html (built from the artifact by build_embed.py). */}
@@ -30,7 +31,7 @@ Patrick Pynadath<sup>1</sup>, Ruqi Zhang<sup>1</sup>
 <div className="tldr">
 <span className="tldr-tag" aria-label="TL;DR">TL;DR</span>
 
-Many techniques in diffusion language models, like self conditioning and block diffusion, started in one family and spread to others. But **a borrowed technique does not always work the same way, or for the same reason.** SDDC is a modular codebase that makes **each part of a recipe swappable**, so you can change one component and *hold everything else fixed*—from the corruption process and noise schedule to the sampler.
+Many techniques in diffusion language models, like self conditioning and block diffusion, started in one family and spread to others. But **a borrowed technique does not always work the same way, or for the same reason.** Comparing its effect across recipes implemented in separate codebases confounds the technique with every other difference between them. SDDC makes **each part of a recipe swappable**—from the corruption process and noise schedule to the sampler—so you can add one technique to many recipes with *everything else held fixed* and see where, and why, its effect changes.
 
 </div>
 
@@ -51,7 +52,7 @@ All autoregressive models follow the same left-to-right generative path. In diff
 
 This rapid expansion in diffusion approaches has resulted in many common techniques being introduced under one diffusion family, but gradually becoming used in many others. As an example, we look at self conditioning, or feeding the model's previous predictions as part of the next input. This technique was first introduced in Analog Bits [@chen2022analog], a Gaussian diffusion method on binary codes. However, this technique has been shown to be effective for Gaussian diffusion on embeddings [@strudel2022self; @dieleman2022continuous], spherical flow matching [@chemseddine2026spherical], simplex diffusion [@deschenaux2026simplex], and uniform diffusion [@diffusiongemma2026]. Block diffusion was introduced for masked diffusion, but the general approach has been adopted into uniform diffusion [@diffusiongemma2026], and Gaussian diffusion [@yang2026sigma], where it blends naturally with continuous noise schedules that increase positionally left to right [@chavan2026lafa; @schiff2026clock]. 
 
-The field's shift to more flexible recipes has led to both the need to more thoroughly understand when and where certain techniques improve performance, and the need to quickly incorporate techniques across recipes from different papers. Teasing apart why techniques transfer requires being able to quickly evaluate them within new recipes through careful ablations. Furthermore, designing effective recipes requires understanding which techniques each recipe needs. Returning to the example of self conditioning: in CANDI [@pynadath2025candihybriddiscretecontinuousdiffusion], we hypothesized that self conditioning corrects an imbalance induced by long-tailed pathologies of continuous corruption behavior in high dimensions. But if this is the case, then why does it benefit purely discrete diffusion in DiffusionGemma [@diffusiongemma2026]? And which other recipes will self conditioning help?
+The field's shift to more flexible recipes has led to both the need to more thoroughly understand when and where certain techniques improve performance, and the need to quickly incorporate techniques across recipes from different papers. Teasing apart why techniques transfer requires being able to quickly evaluate them within new recipes through careful ablations. Furthermore, designing effective recipes requires understanding which techniques each recipe needs. Returning to the example of self conditioning: CANDI [@pynadath2025candihybriddiscretecontinuousdiffusion] hypothesized that self conditioning corrects an imbalance induced by long-tailed pathologies of continuous corruption behavior in high dimensions. But if this is the case, then why does it benefit purely discrete diffusion in DiffusionGemma [@diffusiongemma2026]? And which other recipes will self conditioning help?
 
 To answer questions like this, we introduce **SDDC**: **S**ome **D**LM **D**esign **C**hoices, a codebase designed to make DLM recipes as modular as possible. We focus our attention on a specific archetype of DLM recipes: we address recipes where 1) noise is applied to factorized representations, as opposed to contextual; 2) the recipe is generally tokenizer agnostic; and 3) training is simulation free. We explain DLM recipes as answering three core questions: 
 1. ***Information Path***: How is information represented, and how is it destroyed during the generative path? 
@@ -146,7 +147,7 @@ Each part of a recipe answers one question and is made of a few pieces. Modifier
 | Inference | How do predictions become a generated sequence? | **Initialization**, the **time grid**, the **update rule** (the method's own reverse step, renoising, entropy-bounded commitment, ODE solvers) and **terminal decoding** |
 | Modifiers | Cut across the parts | **Self conditioning**, **block diffusion** (including encoder-decoder splits), **hybrid views** that corrupt the same tokens several ways, **insertion and deletion** |
 
-The figure below is a map of these parts. The top half shows how the parts connect, split into the three parts of a recipe: the information path, the denoising task, and inference. The bottom half goes through every part, one at a time. Each option has a "See it in the code" button that shows where it lives in the codebase.
+The figure below is a map of these parts. The top diagram shows how they connect—split into the information path, the denoising task, and inference—and **Paper recipes** shows how published methods fill in the map. Click any box on the map (or any part tab below it) to inspect one component at a time with interactive sketches and code links, or click **Show all** to read through all nine parts together.
 
 <DesignMap>
 
@@ -1181,30 +1182,64 @@ Each recipe is a named config in the codebase (`+experiment=<name>`). Presets co
 
 </DesignMap>
 
-Switch to "Paper recipes" at the top to see how published methods fill in the map. Boxes that change across a family of recipes are highlighted. Many well-known methods differ in only one or two boxes, which is what makes it tempting to swap parts between them.
+Switch to "Paper recipes" at the top to see how published methods fill in the map; boxes that vary across a family are highlighted, and clicking any box opens its corresponding part below. Many well-known methods differ in only one or two boxes, which is what makes it tempting to swap parts between them.
 
 ## Why Modular?
 
 <div className="spark">
 
-- Modularity exposes component interactions that are hard to isolate in separate codebases.
-- Example: ablating self conditioning across 14 recipes with tuned samplers shows that masked and uniform diffusion flip by task structure, and self conditioning helps the mismatched family most.
+- Modularity lets us hold the architecture, training loop, and sampler tuning fixed while swapping one component across families.
+- Answering the Intro's question: even between two purely discrete recipes, masked and uniform diffusion flip by task—and self conditioning helps whichever one is mismatched (uniform on Sudoku, masked on text8).
+- Self conditioning feeds back graded per-position reliability across steps, rather than only fixing continuous-noise pathologies.
 - Modularity also makes new recipes cheap: most of the work is wiring existing parts together in a config file.
 
 </div>
 
-The modular approach of SDDC is motivated by two core reasons. First, a modular setup makes it straightforward to run controlled ablations that isolate subtle interactions across components. For example, in our companion study [Beyond Discrete vs. Continuous: Input Reliability in Diffusion Language Models](/blog/beyond-discrete-vs-continuous/), we hold the architecture and training fixed while swapping the corruption process, self conditioning, and samplers across 14 recipes. Tuning the same set of samplers for every checkpoint reveals that untuned defaults can flip method rankings, that masked and uniform diffusion behave like opposites depending on task structure, and that self conditioning helps most where the corruption mismatches the task. Findings like these are hard to uncover without being able to plug and play components—especially inference policies—across every recipe.
+The modular approach of SDDC is motivated by two core reasons. First, it makes controlled cross-family ablations possible—letting us return directly to the question from the introduction: *if self conditioning were only fixing a high-dimensional continuous pathology, why does it help purely discrete diffusion in DiffusionGemma, and which other recipes benefit from it?*
+
+Because SDDC lets us hold the transformer, optimizer, data pipeline, and automated sampler tuning fixed across every recipe, we can toggle self conditioning on and off across discrete and continuous families cleanly. Even comparing just the two purely discrete families—masked and uniform diffusion—across three tasks (prompted Sudoku, text8, and TinyStories) reveals a striking mirror image:
+
+<MaskedUniformSC client:visible kicker="Figure · example ablation in SDDC" />
+
+Without self conditioning (open dots), **masked and uniform diffusion flip depending on the task**: masked beats uniform by 20 points on Sudoku (`97.4%` vs. `77.4%`), uniform beats masked by 2.3 words on text8 (`16.47` vs. `14.20`), and they tie on TinyStories (`0.910` vs. `0.910`). Adding self conditioning (filled dots) helps whichever discrete family is poorly matched to the task: it lifts uniform strongly on Sudoku (`+16.8 pts`) while slightly hurting masked (`-3.7 pts`), and lifts masked on text8 (`+1.30` words) while leaving uniform—already near held-out real text—roughly flat (`+0.28`). Toggle to *Untuned native sampler* above and you can also see why shared sampler tuning is essential: without tuning, masked diffusion starts at `31.7%` on Sudoku and looks like it gains `+49.9 pts` from self conditioning instead of losing `3.7 pts`.
+
+This points to a unified answer to the introduction's question: self conditioning is not specific to continuous noise—it carries the model's **graded per-position reliability** across sampling steps, helping whichever corruption lacks the reliability structure the task needs (and lifting continuous recipes broadly as well). Uncovering a task-dependent interaction like this—and separating model effects from sampler effects—is very hard across separate codebases. We develop this coding-theory perspective across all 14 discrete, continuous, and hybrid recipes in our companion post [Beyond Discrete vs. Continuous: Input Reliability in Diffusion Language Models](/blog/beyond-discrete-vs-continuous/).
 
 Second, modularity makes it easy to produce new recipes from existing components. Most of the work is reusing existing parts and wiring them together through a config file instead of building each recipe from scratch.
 
 <div className="takeaway">
 <span className="takeaway-label">Takeaway</span>
 
-Being able to swap one part and hold the rest fixed is what makes controlled comparisons possible. It also makes new recipes cheap to build—most of the work is wiring existing parts together through a config file.
+Being able to swap one part and hold the rest fixed is what lets controlled ablations isolate *when* and *why* a technique works—as with self conditioning flipping between uniform and masked diffusion depending on the task. It also makes new recipes cheap to build through config composition.
 
 </div>
 
-## Inspiration: Hackable Diffusion
+## How SDDC Compares to Existing Codebases
+
+<div className="spark">
+
+- Most existing DLM repos (such as MDLM, DUO, BD3-LM, FLM/FMLM, and S-FLM) focus on clean, faithful implementations of one recipe family—with DUO/MDLM serving as the most common starting fork for discrete DLM research.
+- For exact reproduction of a published paper's benchmark numbers, the original codebase is the best option.
+- For exploring how design choices interact across discrete, continuous, and hybrid families—with everything else held fixed—use SDDC.
+- Structurally, SDDC borrows its contract-based architecture from Google's Hackable Diffusion, adapted to language in PyTorch + Hydra.
+
+</div>
+
+### Existing DLM Codebases
+
+Most open-source DLM codebases are built around a specific paper or family rather than cross-family composition. In discrete diffusion, **MDLM** [@sahooSimpleEffectiveMasked2024] and **DUO** [@sahooDiffusionDuality2025] have become the de facto foundation that many follow-up repos fork (including block-diffusion and uniform-diffusion variants such as BD3-LM [@arriolaBlockDiffusionInterpolating2025]). On the continuous side, **FLM / FMLM** [@lee2026onesteplanguagemodelingcontinuous] and **S-FLM** [@deschenaux2026language] provide clean, focused reference implementations for continuous flow language models, one-step flow-map distillation, and hyperspherical flows. At larger scales, libraries focused on masked-DLM post-training and fast inference (e.g., SFT, RL, and KV-cached serving for 7B–8B masked models) optimize throughput and deployment for one discrete formulation.
+
+| Codebase | Primary focus | Cross-family swapping | Best used for |
+| --- | --- | --- | --- |
+| **DUO / MDLM** *(and forks like BD3-LM)* [@sahooSimpleEffectiveMasked2024; @sahooDiffusionDuality2025] | Discrete masked, uniform, and block diffusion | Within discrete token-ID recipes | Exact discrete benchmark reproduction; extending MDLM/DUO-based recipes |
+| **FLM / FMLM, S-FLM** [@lee2026onesteplanguagemodelingcontinuous; @deschenaux2026language] | Continuous flows, flow-map distillation, spherical flows | Within one continuous family | Exact reproduction of continuous flow / one-step distillation papers |
+| **Large-scale masked-DLM frameworks** | Post-training (SFT/RL) and fast serving of large masked DLMs | Single discrete family | Scaling, fine-tuning, and deploying 7B+ masked models |
+| **Hackable Diffusion** [@hackablediffusion2026] | Modular, modality-agnostic diffusion in JAX/Flax | Broad continuous & discrete primitives | JAX research and teaching across modalities (vision, audio, etc.) |
+| **SDDC (this codebase)** | Factorized discrete, continuous, and hybrid DLMs in PyTorch + Hydra | Swappable representations, processes, schedules, losses, modifiers, and shared tuned samplers | Controlled cross-family ablations and prototyping new DLM combinations |
+
+**When to use SDDC vs. an existing codebase.** For exact reproduction of a published method's benchmark numbers—or for scaling and post-training one specific recipe—using the original codebase is the best option. SDDC's presets compose shared components rather than certifying paper-for-paper benchmark parity. Where SDDC shines is exploring how different design choices interact across discrete, continuous, and hybrid families: testing whether a technique like self conditioning, block diffusion, or a new sampler transfers across recipes when architecture, optimization, and evaluation are held strictly fixed.
+
+### Inspiration: Hackable Diffusion
 
 <div className="spark">
 

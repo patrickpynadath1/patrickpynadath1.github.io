@@ -314,6 +314,21 @@
   .code-dialog { margin: 0 auto; }
   /* Text spans the figure's full width, like the post around it. */
   .lede, .caption, .desc, .part .lede { max-width: none !important; }
+
+  /* Single-part inspector bar below the overview map. */
+  .part-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 12px 0; margin-top: 10px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+  .part-tabs { display: flex; flex-wrap: wrap; gap: 5px; flex: 1; min-width: 0; }
+  .part-tabs button { position: relative; min-height: 30px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--muted); font-size: 12.5px; cursor: pointer; transition: border-color .15s, color .15s, background .15s; }
+  .part-tabs button:hover { border-color: var(--accent); color: var(--fg); }
+  .part-tabs button[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 500; }
+  .part-tabs button.has-varies::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 5px; border-radius: 50%; background: var(--accent-2); vertical-align: middle; }
+  .part-tabs button[aria-selected="true"].has-varies::after { background: var(--bg); }
+  .part-all { min-height: 30px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); font-size: 12px; cursor: pointer; white-space: nowrap; }
+  .part-all:hover { border-color: var(--accent); color: var(--fg); }
+  .part-all[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: var(--accent-wash); }
+  .pipe.single-part .chapter { display: none; }
+  .pipe.single-part .layer { display: none; border-top: 0; padding-top: 20px; }
+  .pipe.single-part .layer.is-active { display: grid; }
 </style>
 
 <div class="page">
@@ -339,7 +354,7 @@
 </div>
 <section class="part" id="schematic" aria-labelledby="t-schematic">
   <div class="part-head"><h2 class="part-title" id="t-schematic">How the parts fit together</h2></div>
-  <p class="lede">The whole pipeline in one picture, split the way the codebase splits a recipe. The <strong>information path</strong> is what the model sees. The <strong>denoising task</strong> is what it must predict and how it is trained. <strong>Inference</strong> is how predictions become text. Click any part to jump to it below. Change it there and the map redraws to match.</p>
+  <p class="lede">The whole pipeline in one picture, split the way the codebase splits a recipe. The <strong>information path</strong> is what the model sees. The <strong>denoising task</strong> is what it must predict and how it is trained. <strong>Inference</strong> is how predictions become text. Click any box on the map to inspect and change it below; the map redraws to match.</p>
 
   <div class="map-wrap"><svg id="map" viewBox="0 0 1140 492" role="group" aria-label="Diffusion pipeline map"></svg></div>
   <p class="map-hint" id="map-hint"></p>
@@ -348,7 +363,11 @@
 
 
 <section class="part" id="detail" aria-label="The parts of a recipe">
-  <div class="pipe" id="pipe"></div>
+  <div class="part-nav" id="part-nav">
+    <div class="part-tabs" id="part-tabs" role="tablist" aria-label="Inspect a part"></div>
+    <button type="button" class="part-all" id="part-all" aria-pressed="false">Show all</button>
+  </div>
+  <div class="pipe single-part" id="pipe"></div>
 </section>
 
 <div id="figure-text" hidden></div>
@@ -558,6 +577,11 @@
     if (hintEl && !hintEl.textContent) hintEl.textContent = HINT;
   }
   function select(id) { active = id; drawMap(); document.dispatchEvent(new CustomEvent('mapselect', { detail: id })); }
+  document.addEventListener('layerselect', function (e) {
+    var LAYER_TO_NODE = { rep: 'rep', corr: 'corr', sched: 'sched', net: 'attn', param: 'out', loss: 'loss', tsamp: 'tsamp', samp: 'samp', mods: 'block' };
+    var next = LAYER_TO_NODE[e.detail] || e.detail;
+    if (next && next !== active) { active = next; drawMap(); }
+  });
 
   // The detail figure below owns the choices; the map mirrors them.
   document.addEventListener('pipestate', function (e) {
@@ -964,7 +988,10 @@
           '<span class="pick-to">' + esc(optLabel(c.key, c.to)) + '</span></li>';
       }).join('') + '</ul>';
     note.querySelectorAll('.jump-to').forEach(function (b) {
-      b.addEventListener('click', function () { var r = document.getElementById('layer-' + b.dataset.layer); if (r) r.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+      b.addEventListener('click', function () {
+        if (window.__selectLayer) window.__selectLayer(b.dataset.layer, true);
+        else { var r = document.getElementById('layer-' + b.dataset.layer); if (r) r.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      });
     });
     lastPick.changes.forEach(function (c) {
       if (!choiceEls[c.key]) return;
@@ -2343,13 +2370,87 @@
 </script>
 
 <script>
-// Clicking a part on the map scrolls to it below.
+// Single-part inspector below the map: clicking a part on the map (or a tab) shows that part.
+// "Show all" toggles the full 9-part view.
 (function () {
-  var TO_LAYER = { attn: 'net', time: 'net', self: 'net', out: 'param', block: 'mods', e2d2: 'mods', insert: 'mods', hybrid: 'corr', selfc: 'net' };
-  document.addEventListener('mapselect', function (e) {
-    var r = document.getElementById('layer-' + (TO_LAYER[e.detail] || e.detail));
-    if (r) r.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  var TO_LAYER = { tokens: 'rep', attn: 'net', time: 'net', self: 'net', out: 'param', block: 'mods', e2d2: 'mods', insert: 'mods', hybrid: 'corr', selfc: 'net' };
+  var PARTS = [
+    ['rep', 'Representation'],
+    ['corr', 'Corruption'],
+    ['sched', 'Schedule'],
+    ['net', 'Network'],
+    ['param', 'Output'],
+    ['loss', 'Loss'],
+    ['tsamp', 'Train times'],
+    ['samp', 'Sampler'],
+    ['mods', 'Modifiers']
+  ];
+  var pipe = document.getElementById('pipe');
+  var tabsWrap = document.getElementById('part-tabs');
+  var allBtn = document.getElementById('part-all');
+  var tabBtns = {};
+  var activeLayer = 'corr';
+  var showAll = false;
+
+  PARTS.forEach(function (p) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('role', 'tab');
+    b.dataset.layer = p[0];
+    b.textContent = p[1];
+    b.addEventListener('click', function () { selectLayer(p[0], true); });
+    tabsWrap.appendChild(b);
+    tabBtns[p[0]] = b;
   });
+
+  function syncVariesDots() {
+    PARTS.forEach(function (p) {
+      var row = document.getElementById('layer-' + p[0]);
+      if (tabBtns[p[0]]) tabBtns[p[0]].classList.toggle('has-varies', !!(row && row.classList.contains('varies')));
+    });
+  }
+
+  function applyVisibility() {
+    pipe.classList.toggle('single-part', !showAll);
+    allBtn.setAttribute('aria-pressed', showAll ? 'true' : 'false');
+    allBtn.textContent = showAll ? 'Show one part' : 'Show all';
+    PARTS.forEach(function (p) {
+      var on = p[0] === activeLayer;
+      var row = document.getElementById('layer-' + p[0]);
+      if (row) row.classList.toggle('is-active', on);
+      if (tabBtns[p[0]]) tabBtns[p[0]].setAttribute('aria-selected', (!showAll && on) ? 'true' : 'false');
+    });
+    syncVariesDots();
+  }
+
+  function selectLayer(id, syncMap) {
+    var target = TO_LAYER[id] || id;
+    if (!document.getElementById('layer-' + target)) return;
+    activeLayer = target;
+    applyVisibility();
+    if (syncMap) document.dispatchEvent(new CustomEvent('layerselect', { detail: target }));
+    if (showAll) {
+      var r = document.getElementById('layer-' + target);
+      if (r) r.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    }
+  }
+
+  window.__selectLayer = selectLayer;
+
+  allBtn.addEventListener('click', function () {
+    showAll = !showAll;
+    applyVisibility();
+  });
+
+  document.addEventListener('mapselect', function (e) {
+    selectLayer(e.detail, false);
+  });
+
+  document.addEventListener('pipestate', function () {
+    setTimeout(syncVariesDots, 0);
+  });
+
+  applyVisibility();
 })();
 </script>
 
