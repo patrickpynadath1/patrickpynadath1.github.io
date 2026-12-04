@@ -40,7 +40,7 @@ The split between discrete and continuous diffusion hides a second property: inp
 Continuous versus discrete diffusion language models has been a recurring debate, with the former seeing a revival in the past year. The split made sense: continuous recipes used a different set of techniques than discrete methods. But as both lines of research have advanced, the distinction has blurred, as both lines have benefited from techniques originally introduced in the opposite line. For example, consider the evolution of self conditioning and block diffusion below.
 
 - **Self conditioning, from continuous to discrete.** Introduced for Gaussian diffusion on binary bits [@chen2022analog] and standard in embedding and latent diffusion [@strudel2022self; @dieleman2022continuous; @shabalin2025tencdm], it now also helps discrete methods: loopholing, a close relative, improves masked and uniform diffusion [@joLoopholingDiscreteDiffusion2026], and DiffusionGemma uses it for uniform diffusion [@diffusiongemma2026].
-- **Block diffusion, from discrete to continuous.** Popularized for masked diffusion as a way to interpolate with autoregressive generation [@arriolaBlockDiffusionInterpolating2025], its core idea of committing finished blocks as clean context now also helps continuous methods [@yang2026sigma; @schiff2026clock; @chavan2026lafa].
+- **Block diffusion, back and forth.** Generating a block at a time, conditioned on finished blocks, first appeared in continuous diffusion on the simplex [@hanSSDLMSemiautoregressiveSimplexbased2022]. It was then formalized for masked diffusion as a way to interpolate with autoregressive generation [@arriolaBlockDiffusionInterpolating2025], and that version, which commits finished blocks as clean context, now helps continuous methods again [@yang2026sigma; @schiff2026clock; @chavan2026lafa].
 
 If recipes in both discrete and continuous diffusion make discrete commitments and operate on soft inputs, then the split between discrete and continuous diffusion cannot be the whole story: it hides a second property. In this post, we borrow from classical coding theory and propose categorizing methods by the **reliability of the input**, or how much the noisy state tells the model about which positions to trust. Under this axis, masked diffusion can be linked to an erasure channel that gives perfect reliability information for each position, and uniform can be linked to a symmetric channel that gives the same reliability value across all positions being decoded. Continuous methods fall in between the two extremes, as they provide a range of reliability values across different positions.
 
@@ -284,7 +284,7 @@ TinyStories is the closest to standard language generation, training models to p
 
 </div>
 
-Every recipe uses the same model and training: an 8-block diffusion transformer of width 512, trained for 20,000 steps with one training seed per model. Because each model is trained once, we treat differences below about 3 points on Sudoku, 0.5 words on text8, and 0.045 MAUVE on TinyStories as within the noise floor (and highlight only larger gaps in the figures below).
+Every recipe uses the same model and training: an 8-block diffusion transformer of width 512, trained for 20,000 steps with one training seed per model. Because each model is trained once, we treat differences below about 3 points on Sudoku, 0.5 words on text8, and 0.045 MAUVE on TinyStories as within the noise floor (and highlight only larger gaps in the figures below). Those thresholds sit above the observed single-checkpoint test-seed spread—at most 1.7 points on Sudoku and 0.20 words on text8, with a modest buffer for single-seed training variance—and 0.045 MAUVE is the half-width of a paired 95% bootstrap interval over the 2,048 test prompts.
 
 <ExpandableSection title="More detail: training settings" client:load>
 
@@ -437,8 +437,8 @@ The explorer below holds every recipe we trained: masked and uniform diffusion, 
 
 **Self conditioning adds graded reliability**
 
-3. Self conditioning helps the mismatched family: uniform on Sudoku, masked on text8.
-4. On Sudoku, masked diffusion loses through its peeling sampler.
+3. Self conditioning helps the mismatched family: uniform on Sudoku, masked on text8 (with a headroom caveat, since both matched baselines already sit near ceiling).
+4. On Sudoku, every other pure recipe gains 17 to 48 points from self conditioning, while masked diffusion does not gain and dips slightly through its peeling samplers.
 5. Continuous methods gain broadly from self conditioning across Sudoku and text8, while masked and uniform each gain where mismatched.
 6. What does not fit: simplex diffusion on TinyStories.
 
@@ -507,25 +507,28 @@ If self conditioning adds graded reliability, its effect should depend on how mu
 
 <div className="spark">
 
-- On Sudoku, self conditioning lifts uniform diffusion and slightly lowers masked diffusion.
+- On Sudoku, self conditioning lifts uniform diffusion while masked diffusion does not gain (and may lose slightly).
 - On text8, it lifts masked diffusion and leaves uniform diffusion roughly unchanged.
+- Both matched baselines already sit near their ceiling (97.4% on Sudoku; 16.47 vs. 16.53 held-out words on text8), so "helps the mismatched family" and "helps whoever still has room" overlap.
 
 </div>
 
-Self conditioning should help most where a family is the bad match for the task ([the predictions](#how-we-study-the-axes)), and it does. On Sudoku, where the symmetric channel is the bad match, uniform diffusion gains a large amount while masked diffusion loses a little. On text8, where erasure is the bad match, masked diffusion gains while uniform diffusion barely moves, because the symmetric channel was already the best match. The figure above shows both tasks.
+Self conditioning should help most where a family is the bad match for the task ([the predictions](#how-we-study-the-axes)), and it does. On Sudoku, where the symmetric channel is the bad match, uniform diffusion gains a large amount (`+16.8 pts`) while masked diffusion does not gain, and may lose slightly (`-3.7 pts`). On text8, where erasure is the bad match, masked diffusion gains (`+1.30` words) while uniform diffusion barely moves, because the symmetric channel was already the best match. The figure above shows both tasks.
+
+One caveat is headroom: both matched baselines already sit near their ceiling—masked diffusion solves 97.4% of Sudoku puzzles, and uniform diffusion reaches 16.47 valid words per sample on text8 against 16.53 for held-out real text. At 20,000 steps, "helps the mismatched family" and "helps whichever family still has room to improve" therefore overlap; separating them cleanly would require an additional comparison at a lower step budget where both baselines remain well below ceiling.
 
 The same holds without tuning. Uniform diffusion's untuned sampler, which reveals tokens without any special order or correction, reaches its tuned score on Sudoku once self conditioning is on: graded reliability takes the place of the special sampler. Masked diffusion's untuned sampler also improves, but it stays well below the entropy-bounded sampler, which already gets most of the value of exact reliability through the order in which it reveals positions.
 
-#### Why Masked Loses on Sudoku with Self Conditioning
+#### Why Masked Does Not Gain on Sudoku with Self Conditioning
 
 <div className="spark">
 
-- The drop comes from masked diffusion's entropy-bounded samplers, which reveal the surest positions first and rely on exact reliability.
-- With its other samplers, self conditioning helps masked diffusion.
+- Every other pure recipe gains 17 to 48 points on Sudoku with self conditioning; masked diffusion is the sole exception, staying flat to slightly lower.
+- The drop comes from masked diffusion's entropy-bounded samplers, which reveal the surest positions first and rely on exact reliability; with its other samplers, self conditioning helps.
 
 </div>
 
-Self conditioning does not make masked diffusion worse as a model. It weakens the samplers that rely most on masked diffusion's exact reliability. An entropy-bounded sampler reveals positions in order of the model's confidence [@benhamu2025accelerated]. On an erasure channel this works like a peeling decoder: fill the positions that are already pinned, then repeat. Peeling needs exact knowledge of which positions are known, which masked diffusion provides. The fed-back prediction adds graded beliefs about the masked positions, which can blur the order the sampler relies on.
+Every other pure recipe gains 17 to 48 points on Sudoku when self conditioning is added; masked diffusion is the sole exception—it does not gain, and may lose slightly (`-3.7 pts`, just past our 3-point noise floor). As the by-sampler breakdown below shows, the drop comes from the entropy-bounded samplers, which rely most on masked diffusion's exact reliability. An entropy-bounded sampler reveals positions in order of the model's confidence [@benhamu2025accelerated]. On an erasure channel this works like a peeling decoder: fill the positions that are already pinned, then repeat. Peeling needs exact knowledge of which positions are known, which masked diffusion provides. The fed-back prediction adds graded beliefs about the masked positions, which can blur the order the sampler relies on.
 
 The figure breaks masked diffusion's Sudoku results down by sampler. The entropy-bounded samplers are its strongest with or without self conditioning, and they are the ones self conditioning lowers, while most other samplers gain, the untuned one included. On text8 and TinyStories, entropy-bounded samplers collapse even at their best settings, so this trade-off appears specifically on prompted Sudoku where peeling works.
 
@@ -541,7 +544,7 @@ The figure breaks masked diffusion's Sudoku results down by sampler. The entropy
 
 </div>
 
-Putting all six pure recipes side by side clarifies how each part of the reliability axis responds to self conditioning. The four continuous methods gain on both Sudoku (`+20.5` to `+47.8 pts`) and text8 (`+0.63` to `+2.60` words): self conditioning lets their graded reliability follow the model's belief instead of only the noise. By contrast, the two discrete endpoints—uniform and masked—each gain where their channel is the bad match and barely gain (or dip) where they already excel: uniform gains strongly on Sudoku (`+16.8 pts`) alongside the continuous methods while staying roughly flat on text8 (`+0.28`, already near held-out real text), whereas masked gains on text8 (`+1.30` words) alongside the continuous methods while dropping slightly on Sudoku (`-3.7 pts`, [see above](#why-masked-loses-on-sudoku-with-self-conditioning)).
+Putting all six pure recipes side by side clarifies how each part of the reliability axis responds to self conditioning. The four continuous methods gain on both Sudoku (`+20.5` to `+47.8 pts`) and text8 (`+0.63` to `+2.60` words): self conditioning lets their graded reliability follow the model's belief instead of only the noise. By contrast, the two discrete endpoints—uniform and masked—each gain where their channel is the bad match and barely gain (or dip) where they already excel: uniform gains strongly on Sudoku (`+16.8 pts`) alongside the continuous methods while staying roughly flat on text8 (`+0.28`, already near held-out real text), whereas masked gains on text8 (`+1.30` words) alongside the continuous methods while not gaining—and dipping slightly—on Sudoku (`-3.7 pts`, [see above](#why-masked-does-not-gain-on-sudoku-with-self-conditioning)).
 
 The figure shows each recipe's change with self conditioning across all three tasks. The main outlier is simplex diffusion on TinyStories, which we turn to next.
 
@@ -655,7 +658,7 @@ We argue that discrete vs. continuous is no longer sufficient for differentiatin
 
 First, coding theory offers an interpretable explanation for why different corruption forms excel at different tasks. On prompted Sudoku, which resembles redundant structure because multiple clues pin each position, masked diffusion (an erasure channel) performs best while uniform diffusion (a symmetric channel) underperforms. On text8, where valid words depend on combinations of characters rather than isolated clues, this flips: uniform diffusion excels and masked diffusion underperforms. Weakening Sudoku's hints shifts the task along this same axis and removes masked diffusion's lead.
 
-Second, self conditioning pulls each corruption toward the middle of the reliability spectrum. By feeding back the model's graded belief between steps, it supplies the reliability signal a recipe's state was missing—lifting uniform diffusion on Sudoku, masked diffusion on text8, and continuous methods across tasks—while slightly hurting masked diffusion on Sudoku when paired with peeling samplers that depend on exact reliability. Along the commitment axis, the same fed-back belief also lets continuous models commit tokens with far less damage to performance, suggesting that self conditioning makes discrete commitment seem less out of distribution. However, while hybrids reach a similar middle ground without self conditioning by pairing a discrete state with a continuous view, they do not always beat pure continuous methods paired with self conditioning. This is because self conditioning allows a more adaptive reliability label, whereas the reliability signal for hybrids is determined by the noise schedule. 
+Second, self conditioning pulls each corruption toward the middle of the reliability spectrum. By feeding back the model's graded belief between steps, it supplies the reliability signal a recipe's state was missing—lifting uniform diffusion on Sudoku, masked diffusion on text8, and continuous methods across tasks—while masked diffusion on Sudoku does not gain, and may dip slightly, when paired with peeling samplers that depend on exact reliability. Along the commitment axis, the same fed-back belief also lets continuous models commit tokens with far less damage to performance, suggesting that self conditioning makes discrete commitment seem less out of distribution. However, while hybrids reach a similar middle ground without self conditioning by pairing a discrete state with a continuous view, they do not always beat pure continuous methods paired with self conditioning. This is because self conditioning allows a more adaptive reliability label, whereas the reliability signal for hybrids is determined by the noise schedule. 
 ## Related Work
 
 <div className="spark">
