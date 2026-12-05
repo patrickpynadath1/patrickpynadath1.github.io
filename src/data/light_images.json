@@ -6,9 +6,13 @@
   "/images/recent_cont_dlm_content/flow_matching_candi.gif",
   "/images/recent_cont_dlm_content/flow_matching_masked.gif",
   "/images/recent_cont_dlm_content/flow_matching_uniform.gif",
+  "/images/recent_cont_dlm_content/frontier_ppl_vs_joint_rate.png",
   "/images/recent_cont_dlm_content/gen_ppl_temp_changes.png",
+  "/images/recent_cont_dlm_content/joint_rate_vs_unigram_entropy.png",
   "/images/recent_cont_dlm_content/normal_flow_match.gif",
   "/images/recent_cont_dlm_content/owt_empirical_entropy.png",
   "/images/recent_cont_dlm_content/reparam_flm.gif",
-  "/images/recent_cont_dlm_content/training_behavior.png"
+  "/images/recent_cont_dlm_content/training_behavior.png",
+  "/images/recent_cont_dlm_content/trivial_compression.png",
+  "/images/recent_cont_dlm_content/trivial_unigram.png"
 ]
