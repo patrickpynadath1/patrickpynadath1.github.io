@@ -4,7 +4,7 @@
 // that spread. The SC toggle pulls every recipe part of the way toward the center.
 import { useState } from "react";
 import { P, withVizTheme } from "./vizTheme.js";
-import { Frame, FONT, rgba } from "./SelfCondDepth.jsx";
+import { ScrollX, Frame, FONT, rgba } from "./SelfCondDepth.jsx";
 
 const W = 600, H = 392;
 const CENTER = { x: 330, y: 190 };
@@ -72,7 +72,7 @@ function ReliabilityMapInner({ kicker = "Figure 1" }) {
         {on && <> <span style={{ color: P.candi }}>With self conditioning,</span> every recipe also receives its previous prediction: a soft, labeled belief for every position. Each recipe moves toward the center, but its state still sets how it commits.</>}
         <span style={{ color: P.dim }}> Click a card to read about it.</span></span>}
     >
-      <div style={{ overflowX: "auto" }}>
+      <ScrollX>
       <svg viewBox={`0 30 ${W} ${H - 30}`} width="100%" role="img" aria-label="Map of DLM recipes by commitment and reliability labels" style={{ display: "block", fontFamily: SANS, minWidth: 520 }}>
         {/* row bands */}
         <rect x={64} y={40} width={W - 74} height={92} rx={10} fill={rgba(P.text, 0.03)} />
@@ -133,7 +133,7 @@ function ReliabilityMapInner({ kicker = "Figure 1" }) {
         <text x={330} y={383} fontSize={12} fill={P.muted} textAnchor="middle">graded labels</text>
         <text x={510} y={383} fontSize={12} fill={P.muted} textAnchor="middle">exact labels</text>
       </svg>
-      </div>
+      </ScrollX>
     </Frame>
   );
 }

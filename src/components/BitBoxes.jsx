@@ -5,7 +5,7 @@
 // known (gray). Every layout, order and timing below is hand-set or seeded for illustration.
 import { useEffect, useId, useMemo, useState } from "react";
 import { P, withVizTheme } from "./vizTheme.js";
-import { Frame, Pills, FONT } from "./SelfCondDepth.jsx";
+import { ScrollX, Frame, Pills, FONT } from "./SelfCondDepth.jsx";
 
 import { rng, simulate } from "./bitBoxSim.js";
 
@@ -959,8 +959,8 @@ function BoxLifecycleInner({ kicker = "Figure 2", start = "masked" }) {
       <Key items={["unknown", "dim", "known", fam === "uniform" ? "shown" : fam === "cont" ? "partial" : "empty"].filter((k) => k !== "empty")} />
       <div style={blurbStyle()}><strong style={{ color: P.text }}>How to read it.</strong> Each stack is one position i. Each color is one bit of the final sample X, so the 7 colors give H(X) = 7 bits; a color in several stacks is one bit shared by those positions. Under each column, I(X; s) counts the colors known for sure, H(X | s) the colors still open, and "buried" the striped boxes: bits the state fixes that one pass has not worked out. Here buried = H_V(X | s) − H(X | s), the extra bits a model limited to one pass would pay.</div>
       <div style={blurbStyle()}>{LC_BLURB[fam]}</div>
-      <div style={{ overflowX: "auto" }}>
-        <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", minWidth: 560, height: "auto", display: "block", fontFamily: FONT }} role="img"
+      <ScrollX>
+        <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", minWidth: 720, height: "auto", display: "block", fontFamily: FONT }} role="img"
           aria-label={`One sampling step for ${fam} diffusion: state, logits after one pass, and the next state after the sampler writes position 3.`}>
           {[[XA, "STATE sₖ"], [XB, "LOGITS ŷₖ = f_θ(sₖ), ONE PASS"], [XC, "STATE sₖ₊₁"]].map(([x, t]) => (
             <text key={t} x={x} y={16} fontSize={9.5} fill={P.muted} letterSpacing="0.08em">{t}</text>
@@ -1015,7 +1015,7 @@ function BoxLifecycleInner({ kicker = "Figure 2", start = "masked" }) {
           {/* 3: the corruption process decides what the state keeps */}
           <LcBadge x={XC - 12} y={yInd + 5} n={3} />
         </svg>
-      </div>
+      </ScrollX>
       <div style={{ ...small(), marginTop: 2, display: "flex", flexWrap: "wrap", gap: "4px 14px" }}>
         <span><strong style={{ color: P.text }}>1</strong> sampling wall: the draw throws away the rest of the belief</span>
         <span><strong style={{ color: P.text }}>2</strong> self conditioning: graded beliefs carried forward</span>

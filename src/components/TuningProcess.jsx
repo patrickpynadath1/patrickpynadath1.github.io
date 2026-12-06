@@ -4,7 +4,7 @@
 // experiments/rerun/evaluation/*.json.
 import { useState } from "react";
 import { P, withVizTheme } from "./vizTheme.js";
-import { Frame, FONT, rgba } from "./SelfCondDepth.jsx";
+import { ScrollX, Frame, FONT, rgba } from "./SelfCondDepth.jsx";
 
 // trials per sampler: native 16, native greedy 2, renoise 16, renoise greedy 2, EB greedy 16,
 // EB churn 24, Ψ·c 24, Ψ·t 24; anchor native / renoise 16 each (pure continuous only)
@@ -40,7 +40,7 @@ function TuningInner() {
       subtitle="The same funnel for every model, at a fixed budget of 128 network calls. Hover a step for what it does."
       note="Pure continuous models get two extra samplers (random anchoring), hence 8–10. Sweep and policy templates live under sddc configs/sweep/ and configs/inference/inference_policies/."
     >
-      <svg viewBox={`0 0 ${W} 160`} style={{ width: "100%", height: "auto", display: "block", fontFamily: FONT }} onMouseLeave={() => setHover("search")}>
+      <ScrollX><svg viewBox={`0 0 ${W} 160`} style={{ width: "100%", minWidth: 560, height: "auto", display: "block", fontFamily: FONT }} onMouseLeave={() => setHover("search")}>
         <defs>{arrowHead("tpa", P.dim2)}{arrowHead("tpt", tColor)}</defs>
         <text x={4} y={14} fill={vColor} fontSize={10}>validation prompts and seeds</text>
         <text x={bx(3)} y={14} fill={tColor} fontSize={10}>test</text>
@@ -65,7 +65,7 @@ function TuningInner() {
           <line x1={wallX} x2={wallX} y1={y0 - 4} y2={y0 + bh + 4} stroke={hover === "wall" ? P.text : P.warn} strokeWidth={2} strokeDasharray="6 4" />
         </g>
         <text x={4} y={y0 + bh + 20} fill={P.dim2} fontSize={9.5}>samplers → their 3 best settings → 1 winner → scored once</text>
-      </svg>
+      </svg></ScrollX>
       <div style={{ minHeight: 58, marginTop: 6, padding: "8px 12px", borderRadius: 10, background: rgba(P.inset, 0.7), border: `1px solid ${P.line}` }}>
         <div style={{ fontFamily: FONT, fontSize: 11, color: P.accent, marginBottom: 3 }}>{cur.title}</div>
         <div style={{ fontSize: 13, color: P.muted, lineHeight: 1.45 }}>{cur.info}</div>

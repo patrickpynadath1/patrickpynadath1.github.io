@@ -6,7 +6,7 @@
 // numbers come from the portable-v2-mi210 manifest.
 import { useState } from "react";
 import { P, withVizTheme } from "./vizTheme.js";
-import { Frame, Pills, FONT, rgba } from "./SelfCondDepth.jsx";
+import { ScrollX, Frame, Pills, FONT, rgba } from "./SelfCondDepth.jsx";
 
 const LINE = [
   { id: "question", title: "Question", code: null,
@@ -105,7 +105,7 @@ function PipelineInner() {
         ? "This post uses a small slice of the pipeline: one training run per experiment (no training search), eight samplers tuned on validation (two more for pure continuous models), 128 NFE, one training seed."
         : "Each experiment is one recipe × task × training seed. All selection happens on validation."}
     >
-      <svg viewBox="0 0 720 482" style={{ width: "100%", height: "auto", display: "block", fontFamily: FONT }}>
+      <ScrollX><svg viewBox="0 0 720 482" style={{ width: "100%", minWidth: 620, height: "auto", display: "block", fontFamily: FONT }}>
         <defs>
           {arrowHead("pa", P.dim2)}
           {arrowHead("pv", vColor)}
@@ -246,7 +246,7 @@ function PipelineInner() {
             </g>
           );
         })()}
-      </svg>
+      </svg></ScrollX>
       <div style={{ minHeight: 58, marginTop: 6, padding: "8px 12px", borderRadius: 10, background: rgba(P.inset, 0.7), border: `1px solid ${P.line}` }}>
         <div style={{ fontFamily: FONT, fontSize: 11, color: P.accent, marginBottom: 3 }}>{detailTitle}</div>
         <div style={{ fontSize: 13, color: P.muted, lineHeight: 1.45 }}>{detail}</div>

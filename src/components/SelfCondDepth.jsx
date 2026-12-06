@@ -2,7 +2,7 @@
 // Data: src/data/sc_depth_results.json, built from the
 // portable-v2-mi210-partial-20261106-0013 archive for all three tasks (final
 // held-out scores, one training seed, two evaluation seeds, 128 NFE). Each cell uses the sampler with the best validation score.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { P, withVizTheme } from "./vizTheme.js";
 import DATA from "../data/sc_depth_results.json";
 import { useBleuMode, BleuPills, withMode, metricName } from "./bleuMode.jsx";
@@ -66,7 +66,7 @@ export function Frame({ kicker, title, subtitle, controls, children, note }) {
 
 export function Pills({ options, value, onChange }) {
   return (
-    <div style={{ display: "inline-flex", padding: 3, borderRadius: 999, border: `1px solid ${P.line2}`, background: P.inset }}>
+    <div style={{ display: "inline-flex", flexWrap: "wrap", maxWidth: "100%", padding: 3, borderRadius: 18, border: `1px solid ${P.line2}`, background: P.inset }}>
       {options.map((o) => {
         const on = o.id === value;
         return (
@@ -79,6 +79,52 @@ export function Pills({ options, value, onChange }) {
           }}>{o.label}</button>
         );
       })}
+    </div>
+  );
+}
+
+// Sideways scroll for a figure that is wider than a phone screen. A small "scroll" label sits
+// above the figure whenever it is wider than its box, and fades once the reader reaches the
+// end. Where the figure fits (desktop), nothing is added.
+export function ScrollX({ children, style }) {
+  const ref = useRef(null);
+  const [st, setSt] = useState({ can: false, more: false });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const update = () => {
+      const can = el.scrollWidth - el.clientWidth > 4;
+      const more = el.scrollWidth - el.clientWidth - el.scrollLeft > 4;
+      setSt((p) => (p.can === can && p.more === more ? p : { can, more }));
+    };
+    update();
+    el.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null;
+    if (ro) ro.observe(el);
+    return () => {
+      el.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+      if (ro) ro.disconnect();
+    };
+  }, []);
+  return (
+    <div style={style}>
+      {st.can && (
+        <div aria-hidden="true" style={{
+          textAlign: "right", fontFamily: FONT, fontSize: 10, lineHeight: "16px", color: P.accentSoft,
+          opacity: st.more ? 1 : 0.35, transition: "opacity 200ms",
+        }}>{st.more ? "scroll →" : "← scroll"}</div>
+      )}
+      <div style={{ position: "relative" }}>
+        <div ref={ref} style={{ overflowX: "auto", WebkitOverflowScrolling: "touch" }}>{children}</div>
+        {st.more && (
+          <div aria-hidden="true" style={{
+            position: "absolute", top: 0, right: 0, bottom: 0, width: 28, pointerEvents: "none",
+            background: `linear-gradient(to right, ${rgba(P.panel, 0)}, ${rgba(P.panel, 0.9)})`,
+          }} />
+        )}
+      </div>
     </div>
   );
 }

@@ -4,7 +4,7 @@
 // All comparisons stay inside one task, since the three task metrics differ.
 import { useState } from "react";
 import { P, withVizTheme } from "./vizTheme.js";
-import { Frame, Pills, FONT, rgba } from "./SelfCondDepth.jsx";
+import { ScrollX, Frame, Pills, FONT, rgba } from "./SelfCondDepth.jsx";
 import { useTip } from "./ScRerun.jsx";
 import RERUN from "../data/sc_rerun.json";
 import LADDER from "../data/sudoku_hint_ladder.json";
@@ -69,6 +69,7 @@ function MaskedUniformInner({ kicker = "Figure 4" }) {
       ]} />}
       note={<>One training seed per model. Deltas are colored past the one-seed noise floor: about 3 points on Sudoku, 0.5 words on text8 and 0.045 MAUVE on TinyStories.</>}
     >
+      <ScrollX><div style={{ minWidth: 460 }}>
       {TASKS.map((t) => {
         const rows = [
           { id: "masked", label: "Masked", color: P.mdlm },
@@ -90,6 +91,7 @@ function MaskedUniformInner({ kicker = "Figure 4" }) {
           </div>
         );
       })}
+      </div></ScrollX>
     </Frame>
   );
 }
@@ -259,7 +261,7 @@ function DiversityInner({ kicker = "Figure 6" }) {
       controls={<Pills value={m} onChange={setM} options={DIV_METRICS.map((x) => ({ id: x.id, label: x.label }))} />}
       note={<>4,096 stories per model (2,048 test prompts, two sampling seeds), one training seed per model. The other recipes lose some diversity too but end near real stories; simplex starts lowest and ends far below.</>}
     >
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display: "block", fontFamily: SANS, maxWidth: 680 }}>
+      <ScrollX><svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display: "block", fontFamily: SANS, maxWidth: 680, minWidth: 520 }}>
         <line x1={X(DIV_REF[m])} y1={6} x2={X(DIV_REF[m])} y2={H - 20} stroke={P.muted} strokeDasharray="4 4" />
         <text x={X(DIV_REF[m])} y={H - 6} fontSize={10.5} fill={P.muted} fontFamily={FONT} textAnchor="middle">real stories {met.f(DIV_REF[m])}</text>
         {DIV_ROWS.map((r, i) => {
@@ -275,7 +277,7 @@ function DiversityInner({ kicker = "Figure 6" }) {
             </g>
           );
         })}
-      </svg>
+      </svg></ScrollX>
     </Frame>
   );
 }
@@ -378,7 +380,7 @@ function HintLadderInner({ kicker = "Figure · Sudoku hint ladder" }) {
       note={<>The Sudoku models above, trained only on 30-hint puzzles, evaluated on the first 32 validation puzzles with nested subsets of their hints, 16 samples each, NFE 128; no retraining or retuning. "Best of top 3 tuned" takes, at each point, the best of the model's three best tuned samplers (hover for which). "Compare samplers" shows one model's samplers: #1 to #3 in the order of their 30-hint validation accuracy from the tuning, each at its tuned settings, and the native sampler untuned (dashed). Distinct counts are per puzzle out of 16; at 0 hints all puzzles are the same empty grid, so they are pooled over all 512 samples. At 30 hints each puzzle has one solution, so the distinct-and-valid ceiling is 1/16; from 23 hints down every puzzle has at least 16 solutions. One training seed per model; rates move by about ±0.05.</>}
     >
       <div ref={tip.box} style={{ position: "relative" }}>
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display: "block", fontFamily: SANS, maxWidth: 680 }}>
+      <ScrollX><svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display: "block", fontFamily: SANS, maxWidth: 680, minWidth: 520 }}>
         {[0, 0.25, 0.5, 0.75, 1].map((t) => (
           <g key={t}>
             <line x1={x0} x2={x1} y1={Y(t)} y2={Y(t)} stroke={P.grid} strokeWidth={1} />
@@ -445,7 +447,7 @@ function HintLadderInner({ kicker = "Figure · Sudoku hint ladder" }) {
             </g>
           );
         })}
-      </svg>
+      </svg></ScrollX>
       {tip.el}
       </div>
     </Frame>

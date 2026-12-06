@@ -7,7 +7,7 @@ const STUDIES = [
   { q: "Does SC help discrete and continuous models alike?",
     vary: ["SC on / off", "masked, uniform", "Gaussian, simplex, spherical, vMF"],
     fixed: ["architecture, training", "tuned sampler, 128 NFE"],
-    href: "#uniform-and-the-continuous-methods-gain-from-self-conditioning-masked-is-the-exception", where: "Results" },
+    href: "#continuous-methods-gain-broadly-from-self-conditioning-discrete-families-gain-where-mismatched", where: "Results" },
   { q: "Does SC still help once a continuous model has discrete anchoring?",
     vary: ["SC on / off", "hybrids: {masked, uniform} × each continuous view"],
     fixed: ["same continuous views as above", "CDCD schedule"],

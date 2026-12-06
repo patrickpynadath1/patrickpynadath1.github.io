@@ -3,7 +3,7 @@
 // build_data.py from sc-questions/hybrid_schedules.json) and src/data/cdcd_schedules.json.
 import { useState } from "react";
 import { P, withVizTheme } from "./vizTheme.js";
-import { FONT, Frame, Pills, rgba } from "./SelfCondDepth.jsx";
+import { ScrollX, FONT, Frame, Pills, rgba } from "./SelfCondDepth.jsx";
 import { useTip, Legend } from "./ScRerun.jsx";
 import HYB from "../data/hybrid_clocks.json";
 import SCHED from "../data/cdcd_schedules.json";
@@ -103,7 +103,7 @@ function StatTable({ method }) {
   const cell = { padding: "4px 6px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" };
   const f3 = (v) => (v == null ? "–" : v < 0.001 ? "<0.001" : v.toFixed(3));
   return (
-    <div style={{ overflowX: "auto", marginTop: 14 }}>
+    <ScrollX style={{ marginTop: 14 }}>
       <table style={{ display: "table", boxShadow: "none", borderRadius: 0, width: "100%", borderCollapse: "collapse", fontFamily: FONT, fontSize: 11, color: P.text, minWidth: 520 }}>
         <thead>
           <tr style={{ color: P.muted, borderBottom: `1px solid ${P.line2}` }}>
@@ -133,7 +133,7 @@ function StatTable({ method }) {
           }))}
         </tbody>
       </table>
-    </div>
+    </ScrollX>
   );
 }
 

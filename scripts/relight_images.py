@@ -168,9 +168,9 @@ def relight_rgb_image(im):
     return Image.fromarray(np.dstack([mapped, arr[..., 3]]), 'RGBA')
 
 
-def process(path):
+def process(path, out=None):
     path = pathlib.Path(path)
-    out = path.with_name(f'{path.stem}-light{path.suffix}')
+    out = out or path.with_name(f'{path.stem}-light{path.suffix}')
     im = Image.open(path)
     if path.suffix.lower() == '.gif' and getattr(im, 'n_frames', 1) > 1:
         frames, durations = [], []
