@@ -17,8 +17,8 @@ s = s.replace('<title>Diffusion Design Map</title>', '')
 s = re.sub(r'<meta name="description"[^>]*>\s*', '', s, count=1)
 # Scroll part 2 into the reader's view using the post's viewport, not the frame's.
 old = "r.getBoundingClientRect().top > window.innerHeight - 120"
-assert old in s
-s = s.replace(old, "r.getBoundingClientRect().top + frameTop() > viewH() - 120")
+if old in s:  # only older versions of the figure have this line
+    s = s.replace(old, "r.getBoundingClientRect().top + frameTop() > viewH() - 120")
 
 embed_css = """
   /* ---- embedded in the blog post ---- */
@@ -82,6 +82,7 @@ function viewH() { try { return window.frameElement ? parent.innerHeight : windo
 s = s.replace('</style>', embed_css + '</style>', 1)
 doc = ('<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
        '<meta name="viewport" content="width=device-width,initial-scale=1">\n'
-       '<title>Design map figure</title>\n<meta name="robots" content="noindex">\n</head>\n<body>\n'
+       '<title>Design map figure</title>\n<meta name="robots" content="noindex">\n'
+       '<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.33/dist/katex.min.css">\n</head>\n<body>\n'
        + s + embed_js + '</body>\n</html>\n')
 open(out, 'w').write(doc)

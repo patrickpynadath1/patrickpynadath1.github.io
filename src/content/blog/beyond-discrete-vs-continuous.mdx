@@ -362,7 +362,7 @@ A recipe in our codebase is built from **views**, one per corruption; a hybrid h
 
 So **any recipe whose model predicts a clean-token posterior, and whose process can write both its forward kernel and its native reverse step, can run every sampler below.** That covers masked, uniform, Gaussian, spherical, simplex and the hybrids. The exceptions are recipes whose network does not output a posterior: SEDD predicts score ratios and keeps its own analytic sampler. A plug-in estimate, as in DUO, can be converted to a posterior; we train uniform diffusion with the posterior parameterization directly, so every model in this post predicts the same kind of object. The codebase checks each pairing before sampling and refuses an incompatible one with a reason, and a generated table records every family-by-sampler combination.
 
-### One loop with five choices
+### The five sampler choices
 
 Every sampler below runs the same loop. Each step makes one network call, then fills five slots:
 

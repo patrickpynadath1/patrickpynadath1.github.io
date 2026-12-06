@@ -66,7 +66,7 @@ function ReliabilityMapInner({ kicker = "Figure 1" }) {
   return (
     <Frame
       kicker={kicker}
-      title="Two axes instead of one"
+      title="Recipes by commitment and reliability"
       subtitle="Rows: how hard the state's commits are. Columns: how much the noisy state says about each position's reliability. Dashed outlines mark where each recipe sits on its own; the filled cards show where self conditioning (SC) pulls it. The sketch on each card is the spread of |L| across positions, from no trust (left) to certain (right)."
       note={<span><strong style={{ color: picked.color() }}>{picked.label}.</strong> {picked.text}
         {on && <> <span style={{ color: P.candi }}>With self conditioning,</span> every recipe also receives its previous prediction: a soft, labeled belief for every position. Each recipe moves toward the center, but its state still sets how it commits.</>}

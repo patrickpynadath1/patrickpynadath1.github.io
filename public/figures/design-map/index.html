@@ -306,15 +306,6 @@
   .recipe-file[open] summary { margin-bottom: 10px; }
   @media (max-width: 600px) { .code-body { padding: 4px 12px 14px; } .code-top { padding: 12px; } pre.code { font-size: 11.5px; } }
 
-  /* ---- embedded in the blog post ---- */
-  html, body { background: var(--bg); }
-  .page { max-width: none; padding: 0; }
-  .top-controls { margin-top: 0; }
-  .part:first-of-type { margin-top: 20px; }
-  .code-dialog { margin: 0 auto; }
-  /* Text spans the figure's full width, like the post around it. */
-  .lede, .caption, .desc, .part .lede { max-width: none !important; }
-
   /* Single-part inspector bar below the overview map. */
   .part-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 12px 0; margin-top: 10px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
   .part-tabs { display: flex; flex-wrap: wrap; gap: 5px; flex: 1; min-width: 0; }
@@ -329,6 +320,15 @@
   .pipe.single-part .chapter { display: none; }
   .pipe.single-part .layer { display: none; border-top: 0; padding-top: 20px; }
   .pipe.single-part .layer.is-active { display: grid; }
+
+  /* ---- embedded in the blog post ---- */
+  html, body { background: var(--bg); }
+  .page { max-width: none; padding: 0; }
+  .top-controls { margin-top: 0; }
+  .part:first-of-type { margin-top: 20px; }
+  .code-dialog { margin: 0 auto; }
+  /* Text spans the figure's full width, like the post around it. */
+  .lede, .caption, .desc, .part .lede { max-width: none !important; }
 </style>
 
 <div class="page">
@@ -354,7 +354,7 @@
 </div>
 <section class="part" id="schematic" aria-labelledby="t-schematic">
   <div class="part-head"><h2 class="part-title" id="t-schematic">How the parts fit together</h2></div>
-  <p class="lede">The whole pipeline in one picture, split the way the codebase splits a recipe. The <strong>information path</strong> is what the model sees. The <strong>denoising task</strong> is what it must predict and how it is trained. <strong>Inference</strong> is how predictions become text. Click any box on the map to inspect and change it below; the map redraws to match.</p>
+  <p class="lede">The whole pipeline, split the way the codebase splits a recipe. The <strong>information path</strong> is what the model sees. The <strong>denoising task</strong> is what it must predict and how it is trained. <strong>Inference</strong> is how predictions become text. Click any box on the map to inspect and change it below; the map redraws to match.</p>
 
   <div class="map-wrap"><svg id="map" viewBox="0 0 1140 492" role="group" aria-label="Diffusion pipeline map"></svg></div>
   <p class="map-hint" id="map-hint"></p>

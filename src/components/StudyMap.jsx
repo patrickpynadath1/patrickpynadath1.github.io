@@ -36,7 +36,7 @@ function StudyInner() {
   return (
     <Frame
       kicker="Figure · experimental wishlist"
-      title="One question, three controlled comparisons"
+      title="The three comparisons in this study"
       subtitle="Each comparison holds a family of recipes fixed and switches SC on and off, so a difference can be read as SC's effect on that family."
       note="Every comparison runs on Sudoku, text8 and TinyStories with one training seed per model."
     >
